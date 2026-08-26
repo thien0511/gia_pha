@@ -29,6 +29,34 @@
   var previous=document.getElementById("wizardPrevious");
   var next=document.getElementById("wizardNext");
   var submit=document.getElementById("wizardSubmit");
+  var father=document.getElementById("id_father");
+  var mother=document.getElementById("id_mother");
+  var motherChoiceHelp=document.getElementById("motherChoiceHelp");
+  var motherChoicesElement=document.getElementById("motherChoicesData");
+
+  if(father&&mother&&motherChoicesElement){
+    var motherChoices=JSON.parse(motherChoicesElement.textContent);
+    function updateMotherChoices(){
+      var currentValue=mother.value;
+      var choices=father.value
+        ?(motherChoices.by_father[father.value]||[])
+        :motherChoices.all;
+      mother.replaceChildren(new Option("---------", ""));
+      choices.forEach(function(choice){
+        mother.add(new Option(choice.label,choice.value,false,choice.value===currentValue));
+      });
+      if(!choices.some(function(choice){return choice.value===currentValue;})){
+        mother.value="";
+      }
+      if(motherChoiceHelp){
+        motherChoiceHelp.textContent=father.value&&choices.length===0
+          ?"Người cha này chưa có người vợ nào được khai báo."
+          :"Khi đã chọn cha, danh sách chỉ gồm những người đã được khai báo là vợ của cha.";
+      }
+    }
+    father.addEventListener("change",updateMotherChoices);
+    updateMotherChoices();
+  }
 
   function selectedText(id){
     var field=document.getElementById(id);

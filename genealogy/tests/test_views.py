@@ -146,6 +146,46 @@ class ViewTests(TestCase):
         self.assertRedirects(response, reverse("genealogy:person_profile", args=[child.pk]))
         self.assertTrue(ParentChild.objects.filter(parent=self.father, child=child).exists())
 
+    def test_add_child_only_lists_and_accepts_fathers_wives_as_mother(self):
+        wife = Person.objects.create(full_name="Trần Thị Vợ", gender=Person.Gender.FEMALE)
+        other_woman = Person.objects.create(full_name="Lê Thị Khác", gender=Person.Gender.FEMALE)
+        Marriage.objects.create(spouse_one=wife, spouse_two=self.father)
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.get(
+            reverse("genealogy:add_child_for_person", args=[self.father.pk])
+        )
+        mother_queryset = response.context["form"].fields["mother"].queryset
+        self.assertQuerySetEqual(mother_queryset, [wife])
+
+        response = self.client.post(
+            reverse("genealogy:add_child_for_person", args=[self.father.pk]),
+            {
+                "full_name": "Nguyễn Văn Không Hợp Lệ",
+                "birth_year": 1985,
+                "gender": Person.Gender.MALE,
+                "father": self.father.pk,
+                "mother": other_woman.pk,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors["mother"])
+        self.assertFalse(Person.objects.filter(full_name="Nguyễn Văn Không Hợp Lệ").exists())
+
+        response = self.client.post(
+            reverse("genealogy:add_child_for_person", args=[self.father.pk]),
+            {
+                "full_name": "Nguyễn Văn Hợp Lệ",
+                "birth_year": 1985,
+                "gender": Person.Gender.MALE,
+                "father": self.father.pk,
+                "mother": wife.pk,
+            },
+        )
+        child = Person.objects.get(full_name="Nguyễn Văn Hợp Lệ")
+        self.assertRedirects(response, reverse("genealogy:person_profile", args=[child.pk]))
+        self.assertTrue(ParentChild.objects.filter(parent=wife, child=child).exists())
+
     def test_admin_can_create_first_person_without_existing_parent(self):
         self.login(phone="0987000000", pin="654321")
         response = self.client.post(

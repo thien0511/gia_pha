@@ -201,7 +201,32 @@ def add_child(request, person_id=None):
                     ParentChild.objects.create(parent=parent, child=child)
         messages.success(request, f"Đã thêm {child.full_name} vào cây gia phả.")
         return redirect("genealogy:person_profile", person_id=child.pk)
-    return render(request, "genealogy/add_child.html", {"form": form, "focus_person": focus_person})
+
+    active_women = list(
+        active_people().filter(gender=Person.Gender.FEMALE).order_by("full_name")
+    )
+    mother_choices = {
+        "all": [
+            {"value": str(person.pk), "label": person.full_name}
+            for person in active_women
+        ],
+        "by_father": {},
+    }
+    for father in active_people().filter(gender=Person.Gender.MALE):
+        mother_choices["by_father"][str(father.pk)] = [
+            {"value": str(person.pk), "label": person.full_name}
+            for person in AddChildForm._wives_of(father)
+        ]
+
+    return render(
+        request,
+        "genealogy/add_child.html",
+        {
+            "form": form,
+            "focus_person": focus_person,
+            "mother_choices": mother_choices,
+        },
+    )
 
 
 @family_admin_required

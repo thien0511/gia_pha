@@ -1,5 +1,6 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 from .managers import normalize_vietnamese_phone
 from .models import Account, Person
@@ -35,16 +36,41 @@ class AddChildForm(forms.Form):
     father = forms.ModelChoiceField(label="Cha", queryset=Person.objects.none(), required=False)
     mother = forms.ModelChoiceField(label="Mẹ", queryset=Person.objects.none(), required=False)
 
+    @staticmethod
+    def _wives_of(father):
+        return Person.objects.filter(
+            deleted_at__isnull=True,
+            gender=Person.Gender.FEMALE,
+        ).filter(
+            Q(marriages_as_one__spouse_two=father)
+            | Q(marriages_as_two__spouse_one=father)
+        ).distinct().order_by("full_name")
+
     def __init__(self, *args, **kwargs):
         focus_person = kwargs.pop("focus_person", None)
         super().__init__(*args, **kwargs)
         active = Person.objects.filter(deleted_at__isnull=True).order_by("full_name")
         self.fields["father"].queryset = active.filter(gender=Person.Gender.MALE)
         self.fields["mother"].queryset = active.filter(gender=Person.Gender.FEMALE)
+
+        selected_father = None
+        if self.is_bound:
+            father_id = self.data.get(self.add_prefix("father"))
+            if father_id:
+                try:
+                    selected_father = self.fields["father"].queryset.filter(pk=father_id).first()
+                except (ValidationError, ValueError):
+                    selected_father = None
+        elif focus_person and focus_person.gender == Person.Gender.MALE:
+            selected_father = focus_person
+
+        if selected_father:
+            self.fields["mother"].queryset = self._wives_of(selected_father)
+
         if focus_person:
             if focus_person.gender == Person.Gender.FEMALE:
                 self.fields["mother"].initial = focus_person
-            else:
+            elif focus_person.gender == Person.Gender.MALE:
                 self.fields["father"].initial = focus_person
 
     def clean(self):

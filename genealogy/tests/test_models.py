@@ -48,6 +48,26 @@ class RelationshipValidationTests(TestCase):
 
 
 class FamilyChartCapacityTests(TestCase):
+    def test_children_are_serialized_by_birth_year_with_unknown_year_last(self):
+        root = Person.objects.create(full_name="Thủy tổ", birth_year=1940)
+        younger = Person.objects.create(full_name="Người con út", birth_year=1980)
+        unknown = Person.objects.create(full_name="Người con chưa rõ")
+        older = Person.objects.create(full_name="Người con cả", birth_year=1970)
+        ParentChild.objects.create(parent=root, child=younger)
+        ParentChild.objects.create(parent=root, child=unknown)
+        ParentChild.objects.create(parent=root, child=older)
+
+        chart = family_chart_data(root)
+
+        root_row = next(row for row in chart if row["id"] == str(root.pk))
+        self.assertEqual(
+            root_row["rels"]["children"],
+            [str(older.pk), str(younger.pk), str(unknown.pk)],
+        )
+        birth_years = {row["id"]: row["data"]["birth year"] for row in chart}
+        self.assertEqual(birth_years[str(older.pk)], 1970)
+        self.assertIsNone(birth_years[str(unknown.pk)])
+
     def test_200_people_are_serialized_in_three_queries(self):
         root = Person.objects.create(full_name="Thủy tổ")
         descendants = [Person(full_name=f"Thành viên {index:03d}") for index in range(199)]

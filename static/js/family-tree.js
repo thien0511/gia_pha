@@ -8,7 +8,15 @@
   if(!data.length){status.textContent="Chưa có dữ liệu cây.";return;}
   var selectedId=container.dataset.focusId||data[0].id;
   try{
-    var chart=window.f3.createChart("#FamilyChart",data).setTransitionTime(350).setSingleParentEmptyCard(false);
+    function compareChildrenByBirthYear(first,second){
+      var firstYear=first.data["birth year"];
+      var secondYear=second.data["birth year"];
+      if(firstYear==null&&secondYear!=null){return 1;}
+      if(firstYear!=null&&secondYear==null){return -1;}
+      if(firstYear!==secondYear){return (firstYear||0)-(secondYear||0);}
+      return first.data["full name"].localeCompare(second.data["full name"],"vi");
+    }
+    var chart=window.f3.createChart("#FamilyChart",data).setTransitionTime(350).setSingleParentEmptyCard(false).setSortChildrenFunction(compareChildrenByBirthYear);
     var cards=chart.setCardHtml().setCardDisplay([["full name"],["birthday"]]);
     function activateCard(event,datum){
       var id=datum.data.id;

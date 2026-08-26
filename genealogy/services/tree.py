@@ -5,6 +5,16 @@ def active_people():
     return Person.objects.filter(deleted_at__isnull=True)
 
 
+def _birth_order(person):
+    """Sắp người có năm sinh trước, từ lớn tuổi đến nhỏ tuổi."""
+    return (
+        person.birth_year is None,
+        person.birth_year or 0,
+        person.full_name.casefold(),
+        str(person.pk),
+    )
+
+
 def relationships_for(person):
     parents = list(
         active_people().filter(child_links__child=person).distinct().order_by("birth_year", "full_name")
@@ -58,6 +68,8 @@ def family_chart_data(root):
     all_children = {}
     for parent_id, child_id in parent_links:
         all_children.setdefault(parent_id, []).append(child_id)
+    for child_ids in all_children.values():
+        child_ids.sort(key=lambda child_id: _birth_order(people[child_id]))
 
     descendant_order = []
     descendant_ids = set()
@@ -93,6 +105,9 @@ def family_chart_data(root):
         if parent_id in included_ids and child_id in included_ids:
             parents_by_child.setdefault(child_id, []).append(str(parent_id))
             children_by_parent.setdefault(parent_id, []).append(str(child_id))
+    people_by_string_id = {str(person_id): person for person_id, person in people.items()}
+    for parent_id, child_ids in children_by_parent.items():
+        child_ids.sort(key=lambda child_id: _birth_order(people_by_string_id[child_id]))
 
     data = []
     for person_id in included_order:
@@ -105,6 +120,7 @@ def family_chart_data(root):
                     "gender": gender,
                     "full name": person.full_name,
                     "birthday": person.lifespan,
+                    "birth year": person.birth_year,
                 },
                 "rels": {
                     "parents": parents_by_child.get(person.pk, []),

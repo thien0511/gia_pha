@@ -1,0 +1,17 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Quản lý tài khoản{% endblock %}
+{% block bar_title %}Tài khoản{% endblock %}
+{% block content %}
+  <header class="page-heading"><p class="eyebrow">Tối đa 10 tài khoản</p><h1>Quản lý tài khoản</h1><p class="secondary-text">Quản trị viên tạo tài khoản và cấp PIN trực tiếp cho thành viên.</p></header>
+  <a class="primary-button full-button" href="{% url 'genealogy:account_create' %}"><svg aria-hidden="true"><use href="#icon-plus"></use></svg><span>Tạo tài khoản</span></a>
+  <div class="account-list">
+    {% for account in accounts %}
+      <section class="account-card">
+        <div class="account-card-heading"><span class="avatar">{{ account.first_name|default:account.phone_number|slice:":2" }}</span><div><h2>{{ account.first_name|default:"Chưa đặt tên" }}</h2><p>{{ account.phone_number }} · {{ account.get_role_display }}</p></div></div>
+        <p>{% if account.linked_person %}Hồ sơ: {{ account.linked_person.full_name }}{% else %}Chưa liên kết hồ sơ{% endif %}</p>
+        <p><strong>Trạng thái:</strong> {% if not account.is_active %}Đã khóa{% elif account.is_temporarily_locked %}Tạm khóa do nhập sai PIN{% else %}Đang hoạt động{% endif %}</p>
+        <div class="button-row"><a class="secondary-button" href="{% url 'genealogy:account_reset_pin' account.pk %}"><svg aria-hidden="true"><use href="#icon-lock"></use></svg><span>Đặt lại PIN</span></a>{% if account.is_temporarily_locked %}<form method="post" action="{% url 'genealogy:account_unlock_attempts' account.pk %}">{% csrf_token %}<button class="secondary-button" type="submit">Bỏ khóa tạm</button></form>{% endif %}<form method="post" action="{% url 'genealogy:account_toggle_active' account.pk %}">{% csrf_token %}<button class="secondary-button" type="submit"{% if account.pk == user.pk %} disabled title="Không thể tự khóa"{% endif %}>{% if account.is_active %}Khóa tài khoản{% else %}Mở tài khoản{% endif %}</button></form></div>
+      </section>
+    {% empty %}<div class="empty-state"><h2>Chưa có tài khoản</h2></div>{% endfor %}
+  </div>
+{% endblock %}

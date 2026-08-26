@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Prototype tương tác ứng dụng cây gia phả">
+  <title>Gia phả họ Nguyễn — Prototype</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true">
+    <symbol id="icon-arrow-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/><path d="M9 12h10"/></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></symbol>
+    <symbol id="icon-tree" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><path d="M12 7.5V12M5 16.5V12h14v4.5"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+    <symbol id="icon-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1v.1h-4v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1-.4h-.1v-4H3A1.7 1.7 0 0 0 4.6 8.5a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1v-.1h4V3A1.7 1.7 0 0 0 15.5 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.16.36.37.7.6 1 .3.25.65.38 1 .4h.1v4H21a1.7 1.7 0 0 0-1.6.6Z"/></symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="icon-zoom-in" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M10.5 7.5v6M7.5 10.5h6"/></symbol>
+    <symbol id="icon-zoom-out" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5M7.5 10.5h6"/></symbol>
+    <symbol id="icon-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19v2h16v-2"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 17V5m0 0 5 5m-5-5-5 5M4 19v2h16v-2"/></symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="icon-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5M12 18h.01"/></symbol>
+  </svg>
+
+  <div id="giaPhaPrototype" class="prototype-shell">
+    <header id="appBar" class="app-bar" hidden>
+      <button id="backButton" class="icon-text-button" type="button" aria-label="Quay lại">
+        <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg>
+        <span>Quay lại</span>
+      </button>
+      <strong id="appBarTitle">Gia phả</strong>
+      <button id="homeButton" class="icon-text-button" type="button" aria-label="Về trang chủ">
+        <svg aria-hidden="true"><use href="#icon-home"></use></svg>
+        <span>Trang chủ</span>
+      </button>
+    </header>
+
+    <main id="screenRegion" aria-live="polite">
+      <section id="screen-login" class="screen login-screen is-active" data-title="Đăng nhập">
+        <div class="brand-mark" aria-hidden="true">G</div>
+        <p class="eyebrow">Gia phả họ Nguyễn</p>
+        <h1>Chào mừng trở về</h1>
+        <p class="intro-text">Đăng nhập để xem thông tin gia đình và ngày giỗ.</p>
+
+        <form id="loginForm" class="form-stack" novalidate>
+          <div>
+            <label for="phoneInput">Số điện thoại</label>
+            <input id="phoneInput" name="phone" type="tel" inputmode="tel" autocomplete="username" placeholder="Ví dụ: 0912 345 678" required>
+          </div>
+          <div>
+            <label for="pinInput">Mã PIN 6 số</label>
+            <input id="pinInput" name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="current-password" placeholder="••••••" required>
+          </div>
+          <div id="loginError" class="message message-error" role="alert" hidden></div>
+          <button class="primary-button full-button" type="submit">
+            <svg aria-hidden="true"><use href="#icon-lock"></use></svg>
+            <span>Đăng nhập</span>
+          </button>
+        </form>
+
+        <div class="sample-accounts" aria-label="Tài khoản dùng thử">
+          <p><strong>Thành viên:</strong> 0912 345 678 · PIN 123456</p>
+          <p><strong>Quản trị viên:</strong> 0987 000 000 · PIN 654321</p>
+          <p class="secondary-text">Nhập sai ba lần để xem trạng thái khóa.</p>
+        </div>
+      </section>
+
+      <section id="screen-home" class="screen" data-title="Trang chủ">
+        <div class="page-heading">
+          <p class="eyebrow">Gia phả họ Nguyễn</p>
+          <h1>Xin chào, <span id="welcomeName">bác Minh</span></h1>
+          <p id="roleLabel" class="secondary-text">Tài khoản thành viên · Chỉ xem</p>
+        </div>
+
+        <div class="main-actions" aria-label="Chức năng chính">
+          <button class="action-tile" type="button" data-nav="tree">
+            <svg aria-hidden="true"><use href="#icon-tree"></use></svg>
+            <span>Xem gia phả</span>
+            <small>Xem các đời trong dòng họ</small>
+          </button>
+          <button class="action-tile" type="button" data-nav="search">
+            <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+            <span>Tìm người</span>
+            <small>Tìm theo tên hoặc tên thường gọi</small>
+          </button>
+          <button class="action-tile" type="button" data-nav="anniversaries">
+            <svg aria-hidden="true"><use href="#icon-calendar"></use></svg>
+            <span>Ngày giỗ</span>
+            <small>Xem lịch trong 30 ngày tới</small>
+          </button>
+          <button id="adminAction" class="action-tile admin-only" type="button" data-nav="admin" hidden>
+            <svg aria-hidden="true"><use href="#icon-settings"></use></svg>
+            <span>Quản lý dữ liệu</span>
+            <small>Thành viên, quan hệ và sao lưu</small>
+          </button>
+        </div>
+
+        <section class="content-section">
+          <div class="section-heading">
+            <h2>Ngày giỗ sắp tới</h2>
+            <button class="text-button" type="button" data-nav="anniversaries">Xem tất cả</button>
+          </div>
+          <div class="anniversary-list compact-list">
+            <button class="person-row" type="button" data-person="ba-lan">
+              <span class="avatar avatar-gold" aria-hidden="true">LT</span>
+              <span class="row-copy"><strong>Nguyễn Thị Lan</strong><small>Hôm nay · 12/7 âm lịch</small></span>
+              <svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
+            </button>
+            <button class="person-row" type="button" data-person="ong-an">
+              <span class="avatar" aria-hidden="true">VA</span>
+              <span class="row-copy"><strong>Nguyễn Văn An</strong><small>Còn 5 ngày · 17/7 âm lịch</small></span>
+              <svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
+            </button>
+            <button class="person-row" type="button" data-person="ong-phuc">
+              <span class="avatar" aria-hidden="true">VP</span>
+              <span class="row-copy"><strong>Nguyễn Văn Phúc</strong><small>Còn 18 ngày · 30/7 âm lịch</small></span>
+              <svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
+            </button>
+          </div>
+        </section>
+      </section>
+
+      <section id="screen-tree" class="screen" data-title="Cây gia phả">
+        <div class="page-heading compact-heading">
+          <p class="eyebrow">Nhánh thủy tổ Nguyễn Văn Tổ</p>
+          <h1>Cây gia phả</h1>
+          <p id="treeFocusText" class="secondary-text">Đang xem quanh Nguyễn Văn Minh</p>
+        </div>
+        <div class="tree-toolbar" aria-label="Điều khiển cây">
+          <button type="button" id="zoomOutButton" class="secondary-button"><svg aria-hidden="true"><use href="#icon-zoom-out"></use></svg><span>Thu nhỏ</span></button>
+          <button type="button" id="resetTreeButton" class="secondary-button"><svg aria-hidden="true"><use href="#icon-locate"></use></svg><span>Về giữa</span></button>
+          <button type="button" id="zoomInButton" class="secondary-button"><svg aria-hidden="true"><use href="#icon-zoom-in"></use></svg><span>Phóng to</span></button>
+        </div>
+        <div class="tree-viewport" role="group" aria-label="Sơ đồ gia phả ba thế hệ">
+          <div id="familyTree" class="family-tree">
+            <div class="generation-label">Đời 1</div>
+            <div class="couple-row">
+              <button class="tree-person" type="button" data-tree-person="ong-to"><span class="tree-avatar">VT</span><strong>Nguyễn Văn Tổ</strong><small>1920–1998</small></button>
+              <span class="marriage-line" aria-label="Vợ chồng"></span>
+              <button class="tree-person spouse" type="button" data-tree-person="ba-lan"><span class="tree-avatar">TL</span><strong>Trần Thị Lan</strong><small>1924–2005</small></button>
+            </div>
+            <div class="vertical-line"></div>
+            <div class="generation-label">Đời 2</div>
+            <div class="couple-row">
+              <button class="tree-person is-selected" type="button" data-tree-person="ong-minh"><span class="tree-avatar">VM</span><strong>Nguyễn Văn Minh</strong><small>Sinh 1950</small></button>
+              <span class="marriage-line" aria-label="Vợ chồng"></span>
+              <button class="tree-person spouse" type="button" data-tree-person="ba-hoa"><span class="tree-avatar">TH</span><strong>Trần Thị Hoa</strong><small>Sinh 1954</small></button>
+            </div>
+            <div class="vertical-line"></div>
+            <div class="generation-label">Đời 3</div>
+            <div class="children-row">
+              <button class="tree-person" type="button" data-tree-person="anh-hung"><span class="tree-avatar">VH</span><strong>Nguyễn Văn Hùng</strong><small>Sinh 1978</small></button>
+              <button class="tree-person" type="button" data-tree-person="chi-mai"><span class="tree-avatar">TM</span><strong>Nguyễn Thị Mai</strong><small>Sinh 1982</small></button>
+            </div>
+          </div>
+        </div>
+        <div id="treeSelection" class="selection-panel" aria-live="polite">
+          <div><strong>Nguyễn Văn Minh</strong><small>Đã đặt làm trung tâm cây</small></div>
+          <button id="viewSelectedProfile" class="primary-button" type="button">Xem hồ sơ</button>
+        </div>
+      </section>
+
+      <section id="screen-search" class="screen" data-title="Tìm người">
+        <div class="page-heading compact-heading">
+          <h1>Tìm người thân</h1>
+          <p class="secondary-text">Có thể nhập tên có dấu hoặc không dấu.</p>
+        </div>
+        <label for="searchInput">Họ tên hoặc tên thường gọi</label>
+        <div class="search-box">
+          <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+          <input id="searchInput" type="search" placeholder="Ví dụ: Nguyen Van Minh" autocomplete="off">
+        </div>
+        <p id="searchCount" class="result-count">5 kết quả</p>
+        <div id="searchResults" class="person-results"></div>
+        <div id="searchEmpty" class="empty-state" hidden>
+          <svg aria-hidden="true"><use href="#icon-search"></use></svg>
+          <h2>Không tìm thấy người phù hợp</h2>
+          <p>Hãy kiểm tra lại tên hoặc thử tên thường gọi.</p>
+        </div>
+      </section>
+
+      <section id="screen-profile" class="screen" data-title="Hồ sơ thành viên">
+        <div class="profile-hero">
+          <span id="profileAvatar" class="avatar profile-avatar" aria-hidden="true">VM</span>
+          <div><p class="eyebrow">Hồ sơ thành viên</p><h1 id="profileName">Nguyễn Văn Minh</h1><p id="profileYears">Sinh năm 1950</p></div>
+        </div>
+        <div class="profile-actions">
+          <button id="profileTreeButton" class="primary-button" type="button"><svg aria-hidden="true"><use href="#icon-tree"></use></svg><span>Xem trên cây</span></button>
+          <button id="profileAddChild" class="secondary-button admin-only" type="button" data-nav="add-child" hidden><svg aria-hidden="true"><use href="#icon-plus"></use></svg><span>Thêm con</span></button>
+        </div>
+        <div class="profile-grid">
+          <section class="info-panel">
+            <h2>Thông tin</h2>
+            <dl>
+              <div><dt>Quê quán</dt><dd id="profileHometown">Nam Định</dd></div>
+              <div><dt>Nơi ở</dt><dd id="profileResidence">Hà Nội</dd></div>
+              <div><dt>Ngày giỗ</dt><dd id="profileAnniversary">Không có</dd></div>
+            </dl>
+          </section>
+          <section class="info-panel">
+            <h2>Quan hệ gia đình</h2>
+            <dl>
+              <div><dt>Cha mẹ</dt><dd id="profileParents">Nguyễn Văn Tổ · Trần Thị Lan</dd></div>
+              <div><dt>Vợ/chồng</dt><dd id="profileSpouse">Trần Thị Hoa</dd></div>
+              <div><dt>Con cái</dt><dd id="profileChildren">Nguyễn Văn Hùng · Nguyễn Thị Mai</dd></div>
+            </dl>
+          </section>
+        </div>
+      </section>
+
+      <section id="screen-anniversaries" class="screen" data-title="Ngày giỗ">
+        <div class="page-heading compact-heading">
+          <h1>Ngày giỗ sắp tới</h1>
+          <p class="secondary-text">Từ hôm nay đến hết 30 ngày tiếp theo.</p>
+        </div>
+        <section class="date-group">
+          <h2>Hôm nay</h2>
+          <button class="anniversary-row is-today" type="button" data-person="ba-lan">
+            <span class="avatar avatar-gold" aria-hidden="true">LT</span>
+            <span class="row-copy"><strong>Nguyễn Thị Lan</strong><small>12/7 âm lịch · 25/8/2026 dương lịch</small></span>
+            <span class="status-label">Hôm nay</span>
+          </button>
+        </section>
+        <section class="date-group">
+          <h2>7 ngày tới</h2>
+          <button class="anniversary-row" type="button" data-person="ong-an">
+            <span class="avatar" aria-hidden="true">VA</span>
+            <span class="row-copy"><strong>Nguyễn Văn An</strong><small>17/7 âm lịch · 30/8/2026 dương lịch</small></span>
+            <span class="status-label">Còn 5 ngày</span>
+          </button>
+        </section>
+        <section class="date-group">
+          <h2>30 ngày tới</h2>
+          <button class="anniversary-row" type="button" data-person="ong-phuc">
+            <span class="avatar" aria-hidden="true">VP</span>
+            <span class="row-copy"><strong>Nguyễn Văn Phúc</strong><small>30/7 âm lịch · 12/9/2026 dương lịch</small></span>
+            <span class="status-label">Còn 18 ngày</span>
+          </button>
+          <button class="anniversary-row" type="button" data-person="ba-thu">
+            <span class="avatar" aria-hidden="true">TT</span>
+            <span class="row-copy"><strong>Trần Thị Thu</strong><small>8/8 âm lịch · 18/9/2026 dương lịch</small></span>
+            <span class="status-label">Còn 24 ngày</span>
+          </button>
+        </section>
+      </section>
+
+      <section id="screen-admin" class="screen" data-title="Quản lý dữ liệu">
+        <div class="page-heading compact-heading">
+          <p class="eyebrow">Dành cho quản trị viên</p>
+          <h1>Quản lý dữ liệu</h1>
+        </div>
+        <div class="admin-actions">
+          <button class="primary-button" type="button" data-nav="add-child"><svg aria-hidden="true"><use href="#icon-plus"></use></svg><span>Thêm thành viên</span></button>
+          <button class="secondary-button" type="button" data-nav="backup"><svg aria-hidden="true"><use href="#icon-download"></use></svg><span>Sao lưu</span></button>
+          <button id="trashButton" class="secondary-button" type="button"><svg aria-hidden="true"><use href="#icon-trash"></use></svg><span>Thùng rác (1)</span></button>
+        </div>
+        <label for="adminSearchInput">Tìm thành viên để quản lý</label>
+        <div class="search-box"><svg aria-hidden="true"><use href="#icon-search"></use></svg><input id="adminSearchInput" type="search" placeholder="Nhập họ tên"></div>
+        <div class="member-list">
+          <button class="person-row" type="button" data-person="ong-minh"><span class="avatar">VM</span><span class="row-copy"><strong>Nguyễn Văn Minh</strong><small>Sinh 1950 · Đời 2</small></span><svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="person-row" type="button" data-person="anh-hung"><span class="avatar">VH</span><span class="row-copy"><strong>Nguyễn Văn Hùng</strong><small>Sinh 1978 · Đời 3</small></span><svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
+          <button class="person-row" type="button" data-person="chi-mai"><span class="avatar">TM</span><span class="row-copy"><strong>Nguyễn Thị Mai</strong><small>Sinh 1982 · Đời 3</small></span><svg aria-hidden="true"><use href="#icon-chevron-right"></use></svg></button>
+        </div>
+      </section>
+
+      <section id="screen-add-child" class="screen" data-title="Thêm con">
+        <div class="page-heading compact-heading"><h1>Thêm con</h1><p class="secondary-text">Con của Nguyễn Văn Minh</p></div>
+        <ol class="stepper" aria-label="Tiến trình thêm con">
+          <li class="is-current" data-step-marker="1"><span>1</span><small>Thông tin</small></li>
+          <li data-step-marker="2"><span>2</span><small>Quan hệ</small></li>
+          <li data-step-marker="3"><span>3</span><small>Xác nhận</small></li>
+        </ol>
+        <form id="addChildForm" novalidate>
+          <div class="wizard-step is-active" data-step="1">
+            <div class="form-stack">
+              <div><label for="childName">Họ và tên</label><input id="childName" type="text" value="Nguyễn Văn Nam" required></div>
+              <div class="form-row"><div><label for="childYear">Năm sinh</label><input id="childYear" type="number" value="1985" min="1900" max="2026"></div><div><label for="childGender">Giới tính</label><select id="childGender"><option>Nam</option><option>Nữ</option><option>Khác</option></select></div></div>
+            </div>
+          </div>
+          <div class="wizard-step" data-step="2">
+            <div class="form-stack">
+              <div><label for="fatherSelect">Cha</label><select id="fatherSelect"><option>Nguyễn Văn Minh (1950)</option></select></div>
+              <div><label for="motherSelect">Mẹ</label><select id="motherSelect"><option>Trần Thị Hoa (1954)</option><option>Chưa xác định</option></select></div>
+              <div class="message message-info"><svg aria-hidden="true"><use href="#icon-check"></use></svg><span>Hệ thống sẽ tự nối quan hệ cha, mẹ và con.</span></div>
+            </div>
+          </div>
+          <div class="wizard-step" data-step="3">
+            <div class="confirmation-panel">
+              <span class="avatar profile-avatar" aria-hidden="true">VN</span>
+              <h2 id="confirmChildName">Nguyễn Văn Nam</h2>
+              <p id="confirmChildYear">Sinh năm 1985 · Nam</p>
+              <dl><div><dt>Cha</dt><dd>Nguyễn Văn Minh</dd></div><div><dt>Mẹ</dt><dd>Trần Thị Hoa</dd></div></dl>
+            </div>
+          </div>
+          <div id="childFormError" class="message message-error" role="alert" hidden>Vui lòng nhập họ và tên.</div>
+          <div class="wizard-actions">
+            <button id="wizardBack" class="secondary-button" type="button">Quay lại</button>
+            <button id="wizardNext" class="primary-button" type="button">Tiếp tục</button>
+            <button id="wizardSave" class="primary-button" type="submit" hidden><svg aria-hidden="true"><use href="#icon-check"></use></svg><span>Xác nhận thêm</span></button>
+          </div>
+        </form>
+      </section>
+
+      <section id="screen-backup" class="screen" data-title="Sao lưu và khôi phục">
+        <div class="page-heading compact-heading"><h1>Sao lưu dữ liệu</h1><p class="secondary-text">Gói ZIP gồm file Excel và toàn bộ ảnh đại diện.</p></div>
+        <div class="message message-warning"><svg aria-hidden="true"><use href="#icon-alert"></use></svg><span>Lần sao lưu gần nhất cách đây 12 ngày. Hãy tạo bản mới và chép ra USB.</span></div>
+        <section class="backup-section">
+          <h2>Xuất bản sao lưu</h2>
+          <p>200 thành viên · 10 tài khoản · 200 ảnh</p>
+          <button id="exportBackupButton" class="primary-button full-button" type="button"><svg aria-hidden="true"><use href="#icon-download"></use></svg><span>Xuất gói ZIP</span></button>
+        </section>
+        <section class="backup-section">
+          <h2>Khôi phục toàn bộ</h2>
+          <p>Dữ liệu hiện tại chỉ được thay thế sau khi gói được kiểm tra và xác nhận.</p>
+          <label class="file-label" for="backupFile"><svg aria-hidden="true"><use href="#icon-upload"></use></svg><span>Chọn gói ZIP</span></label>
+          <input id="backupFile" class="visually-hidden" type="file" accept=".zip,application/zip">
+          <p id="selectedFileName" class="secondary-text">Chưa chọn tệp</p>
+          <button id="inspectBackupButton" class="secondary-button full-button" type="button">Kiểm tra gói sao lưu</button>
+        </section>
+        <section id="backupPreview" class="backup-preview" hidden>
+          <h2>Gói hợp lệ</h2>
+          <dl><div><dt>Thành viên</dt><dd>200</dd></div><div><dt>Quan hệ</dt><dd>236</dd></div><div><dt>Tài khoản</dt><dd>10</dd></div><div><dt>Ảnh</dt><dd>200</dd></div></dl>
+          <div class="wizard-actions"><button id="cancelRestoreButton" class="secondary-button" type="button">Hủy</button><button id="restoreButton" class="primary-button" type="button">Khôi phục dữ liệu</button></div>
+        </section>
+      </section>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <div id="modalBackdrop" class="modal-backdrop" hidden>
+      <section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+        <h2 id="dialogTitle">Xác nhận</h2>
+        <p id="dialogBody"></p>
+        <div id="dialogActions" class="dialog-actions"></div>
+      </section>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

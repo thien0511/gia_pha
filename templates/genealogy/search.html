@@ -1,0 +1,20 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Tìm người · Gia phả{% endblock %}
+{% block bar_title %}Tìm người{% endblock %}
+{% block content %}
+  <header class="page-heading"><h1>Tìm người thân</h1><p class="secondary-text">Có thể nhập tên có dấu hoặc không dấu.</p></header>
+  <form method="get" class="search-form" role="search">
+    <label for="searchInput">Họ tên hoặc tên thường gọi</label>
+    <div class="search-box"><svg aria-hidden="true"><use href="#icon-search"></use></svg><input id="searchInput" name="q" type="search" value="{{ query }}" placeholder="Ví dụ: Nguyen Van Minh" autocomplete="off"><button class="primary-button" type="submit">Tìm</button></div>
+  </form>
+  <p class="result-count">{{ results|length }} kết quả</p>
+  <div class="search-result-list">
+    {% for result in results %}{% with person=result.person %}
+      <section class="search-result-card">
+        <div class="search-result-summary">{% if person.photo %}<img class="avatar" src="{{ person.photo.url }}" alt="Ảnh của {{ person.full_name }}">{% else %}<span class="avatar">{{ person.initials }}</span>{% endif %}<span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}{% if person.familiar_name %} · {{ person.familiar_name }}{% endif %}</small><small>Cha mẹ: {% for parent in result.parents %}{{ parent.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}chưa có dữ liệu{% endfor %}</small></span></div>
+        <div class="button-row"><a class="primary-button" href="{% url 'genealogy:person_profile' person.pk %}">Xem hồ sơ</a><a class="secondary-button" href="{% url 'genealogy:tree' %}?focus={{ person.pk }}">Xem trên cây</a></div>
+      </section>
+    {% endwith %}
+    {% empty %}<div class="empty-state"><svg aria-hidden="true"><use href="#icon-search"></use></svg><h2>Không tìm thấy người phù hợp</h2><p>Hãy kiểm tra lại tên hoặc thử tên thường gọi.</p></div>{% endfor %}
+  </div>
+{% endblock %}

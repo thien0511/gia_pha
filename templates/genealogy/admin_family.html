@@ -1,0 +1,10 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Quản lý dữ liệu{% endblock %}
+{% block bar_title %}Quản lý dữ liệu{% endblock %}
+{% block content %}
+  <header class="page-heading"><p class="eyebrow">Dành cho quản trị viên</p><h1>Quản lý dữ liệu</h1></header>
+  <div class="button-row"><a class="primary-button" href="{% url 'genealogy:create_person' %}"><svg aria-hidden="true"><use href="#icon-plus"></use></svg><span>Thêm thành viên</span></a><a class="secondary-button" href="{% url 'genealogy:account_list' %}"><svg aria-hidden="true"><use href="#icon-user"></use></svg><span>Tài khoản</span></a><a class="secondary-button" href="{% url 'genealogy:backup_manage' %}"><span>Sao lưu & khôi phục</span></a><a class="secondary-button" href="/django-admin/"><svg aria-hidden="true"><use href="#icon-settings"></use></svg><span>Quản lý nâng cao</span></a></div>
+  <form method="get" class="search-form"><label for="adminSearch">Tìm thành viên để quản lý</label><div class="search-box"><svg aria-hidden="true"><use href="#icon-search"></use></svg><input id="adminSearch" name="q" value="{{ query }}" placeholder="Nhập họ tên"><button class="primary-button" type="submit">Tìm</button></div></form>
+  <div class="person-list">{% for person in people %}<a class="person-row" href="{% url 'genealogy:person_profile' person.pk %}"><span class="avatar">{{ person.initials }}</span><span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></span><b>›</b></a>{% empty %}<p>Không có thành viên phù hợp.</p>{% endfor %}</div>
+  <details class="trash-section"><summary>Thùng rác ({{ deleted_people|length }})</summary>{% for person in deleted_people %}<div class="trash-row"><span>{{ person.full_name }}</span><form method="post" action="{% url 'genealogy:restore_person' person.pk %}">{% csrf_token %}<button class="secondary-button" type="submit">Khôi phục</button></form></div>{% empty %}<p>Thùng rác đang trống.</p>{% endfor %}</details>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Ngày giỗ · Gia phả{% endblock %}
+{% block bar_title %}Ngày giỗ{% endblock %}
+{% block content %}
+  <header class="page-heading"><h1>Ngày giỗ sắp tới</h1><p class="secondary-text">Từ hôm nay đến hết 30 ngày tiếp theo.</p></header>
+  {% for label, items in groups.items %}
+    <section class="date-group"><h2>{{ label }}</h2>
+      {% for item in items %}<a class="anniversary-row" href="{% url 'genealogy:person_profile' item.person.pk %}"><span class="avatar">{{ item.person.initials }}</span><span><strong>{{ item.person.full_name }}</strong><small>{{ item.lunar_label }} · {{ item.solar_label }}</small></span><em>{% if item.days_until == 0 %}Hôm nay{% else %}Còn {{ item.days_until }} ngày{% endif %}</em></a>{% empty %}<p class="secondary-text">Không có ngày giỗ trong khoảng này.</p>{% endfor %}
+    </section>
+  {% endfor %}
+{% endblock %}

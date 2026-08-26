@@ -1,0 +1,29 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Kiểm tra responsive{% endblock %}
+{% block bar_title %}QA responsive{% endblock %}
+{% block content %}
+  <header class="page-heading"><p class="eyebrow">Chỉ có trong chế độ local</p><h1>Kiểm tra 390 px và 768 px</h1><p class="secondary-text">Mỗi khung tải màn hình cây thật và tự đo tràn ngang, cỡ chữ, vùng bấm.</p></header>
+  <div class="qa-frame-list">
+    <section class="qa-frame-card"><h2>Điện thoại · 390 px</h2><p id="result390" class="message message-info" aria-live="polite">Đang đo…</p><div class="qa-frame-scroll"><iframe title="Cây gia phả ở 390 px" data-qa-width="390" data-result="result390" src="{% url 'genealogy:tree' %}"></iframe></div></section>
+    <section class="qa-frame-card"><h2>Máy tính bảng · 768 px</h2><p id="result768" class="message message-info" aria-live="polite">Đang đo…</p><div class="qa-frame-scroll"><iframe title="Cây gia phả ở 768 px" data-qa-width="768" data-result="result768" src="{% url 'genealogy:tree' %}"></iframe></div></section>
+  </div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.querySelectorAll("[data-qa-width]").forEach(function(frame){
+  function measure(){
+    var win=frame.contentWindow,doc=frame.contentDocument;
+    var result=document.getElementById(frame.dataset.result);
+    if(!doc){result.className="message message-error";result.textContent="CHƯA ĐẠT: không thể tải màn hình cây trong khung kiểm tra.";return;}
+    var controls=Array.from(doc.querySelectorAll("button,a,input,select,summary")).filter(function(el){var rect=el.getBoundingClientRect(),style=win.getComputedStyle(el);return rect.width>0&&rect.height>0&&style.display!=="none"&&style.visibility!=="hidden";});
+    var minHeight=controls.length?Math.min.apply(null,controls.map(function(el){return Math.round(el.getBoundingClientRect().height);})):0;
+    var width=win.innerWidth,scrollWidth=doc.documentElement.scrollWidth,font=win.getComputedStyle(doc.documentElement).fontSize;
+    var passed=width===Number(frame.dataset.qaWidth)&&scrollWidth<=width&&parseFloat(font)>=18&&minHeight>=44;
+    result.className="message "+(passed?"message-success":"message-error");
+    result.textContent=(passed?"ĐẠT":"CHƯA ĐẠT")+": viewport "+width+" px · nội dung "+scrollWidth+" px · chữ "+font+" · vùng bấm nhỏ nhất "+minHeight+" px";
+  }
+  frame.addEventListener("load",function(){window.setTimeout(measure,700);});
+  if(frame.contentDocument&&frame.contentDocument.readyState==="complete"){window.setTimeout(measure,700);}
+});
+</script>
+{% endblock %}

@@ -1,0 +1,120 @@
+from genealogy.models import Marriage, ParentChild, Person
+
+
+def active_people():
+    return Person.objects.filter(deleted_at__isnull=True)
+
+
+def relationships_for(person):
+    parents = list(
+        active_people().filter(child_links__child=person).distinct().order_by("birth_year", "full_name")
+    )
+    children = list(
+        active_people().filter(parent_links__parent=person).distinct().order_by("birth_year", "full_name")
+    )
+    marriages = Marriage.objects.filter(spouse_one=person) | Marriage.objects.filter(spouse_two=person)
+    spouses = [marriage.other_spouse(person) for marriage in marriages.select_related("spouse_one", "spouse_two")]
+    spouses = [spouse for spouse in spouses if spouse.deleted_at is None]
+    return {"parents": parents, "children": children, "spouses": spouses}
+
+
+def descendant_generations(root, max_generations=6):
+    if not root:
+        return []
+    generations = [[root]]
+    seen = {root.pk}
+    current = [root]
+    for _ in range(max_generations - 1):
+        links = ParentChild.objects.filter(parent__in=current, child__deleted_at__isnull=True).select_related("child")
+        next_generation = []
+        for link in links.order_by("child__birth_year", "child__full_name"):
+            if link.child_id not in seen and link.child.is_clan_member:
+                seen.add(link.child_id)
+                next_generation.append(link.child)
+        if not next_generation:
+            break
+        generations.append(next_generation)
+        current = next_generation
+    return generations
+
+
+def family_chart_data(root):
+    """Trả dữ liệu family-chart chỉ gồm hậu duệ của thủy tổ và vợ/chồng."""
+    if not root:
+        return []
+    people = {person.pk: person for person in active_people()}
+    if root.pk not in people:
+        return []
+    parent_links = list(
+        ParentChild.objects.filter(parent_id__in=people, child_id__in=people).values_list(
+            "parent_id", "child_id"
+        )
+    )
+    marriage_links = list(
+        Marriage.objects.filter(spouse_one_id__in=people, spouse_two_id__in=people).values_list(
+            "spouse_one_id", "spouse_two_id"
+        )
+    )
+    all_children = {}
+    for parent_id, child_id in parent_links:
+        all_children.setdefault(parent_id, []).append(child_id)
+
+    descendant_order = []
+    descendant_ids = set()
+    queue = [root.pk]
+    while queue:
+        person_id = queue.pop(0)
+        if person_id in descendant_ids:
+            continue
+        descendant_ids.add(person_id)
+        descendant_order.append(person_id)
+        for child_id in all_children.get(person_id, []):
+            if people[child_id].is_clan_member and child_id not in descendant_ids:
+                queue.append(child_id)
+
+    spouses_by_person = {}
+    for first_id, second_id in marriage_links:
+        spouses_by_person.setdefault(first_id, []).append(second_id)
+        spouses_by_person.setdefault(second_id, []).append(first_id)
+    included_order = []
+    included_ids = set()
+    for person_id in descendant_order:
+        if person_id not in included_ids:
+            included_ids.add(person_id)
+            included_order.append(person_id)
+        for spouse_id in spouses_by_person.get(person_id, []):
+            if spouse_id not in included_ids:
+                included_ids.add(spouse_id)
+                included_order.append(spouse_id)
+
+    parents_by_child = {}
+    children_by_parent = {}
+    for parent_id, child_id in parent_links:
+        if parent_id in included_ids and child_id in included_ids:
+            parents_by_child.setdefault(child_id, []).append(str(parent_id))
+            children_by_parent.setdefault(parent_id, []).append(str(child_id))
+
+    data = []
+    for person_id in included_order:
+        person = people[person_id]
+        gender = "F" if person.gender == Person.Gender.FEMALE else "M"
+        data.append(
+            {
+                "id": str(person.pk),
+                "data": {
+                    "gender": gender,
+                    "full name": person.full_name,
+                    "birthday": person.lifespan,
+                },
+                "rels": {
+                    "parents": parents_by_child.get(person.pk, []),
+                    "spouses": [
+                        str(spouse_id)
+                        for spouse_id in spouses_by_person.get(person.pk, [])
+                        if spouse_id in included_ids
+                    ],
+                    "children": children_by_parent.get(person.pk, []),
+                },
+            }
+        )
+    return data

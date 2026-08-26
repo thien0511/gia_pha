@@ -1,0 +1,7 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Xác nhận xoá hồ sơ{% endblock %}
+{% block bar_title %}Xác nhận{% endblock %}
+{% block content %}
+  <header class="page-heading"><p class="eyebrow">Có thể khôi phục</p><h1>Chuyển {{ person.full_name }} vào thùng rác?</h1><p class="secondary-text">Hồ sơ sẽ không còn xuất hiện trên cây, tìm kiếm và ngày giỗ. Quan hệ vẫn được giữ để có thể khôi phục.</p></header>
+  <form method="post" class="form-stack">{% csrf_token %}<a class="secondary-button full-button" href="{% url 'genealogy:person_profile' person.pk %}">Không, quay lại hồ sơ</a><button class="primary-button full-button" type="submit">Có, chuyển vào thùng rác</button></form>
+{% endblock %}

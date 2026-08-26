@@ -1,0 +1,17 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Thêm con{% endblock %}
+{% block bar_title %}Thêm con{% endblock %}
+{% block content %}
+  <header class="page-heading"><h1>Thêm con</h1><p class="secondary-text">{% if focus_person %}Con của {{ focus_person.full_name }}{% else %}Nhập thông tin và chọn cha hoặc mẹ{% endif %}</p></header>
+  <ol class="stepper" aria-label="Tiến trình thêm con"><li class="current" data-marker="1"><span>1</span><small>Thông tin</small></li><li data-marker="2"><span>2</span><small>Quan hệ</small></li><li data-marker="3"><span>3</span><small>Xác nhận</small></li></ol>
+  <form method="post" id="childWizard" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors|striptags }}</div>{% endif %}
+    <section class="wizard-panel active" data-step="1">
+      <div class="form-stack"><div class="field-group"><label for="id_full_name">Họ và tên</label>{{ form.full_name }}{% for error in form.full_name.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div><div class="field-group"><label for="id_familiar_name">Tên thường gọi</label>{{ form.familiar_name }}</div><div class="field-pair"><div class="field-group"><label for="id_birth_year">Năm sinh</label>{{ form.birth_year }}</div><div class="field-group"><label for="id_gender">Giới tính</label>{{ form.gender }}</div></div></div>
+    </section>
+    <section class="wizard-panel" data-step="2"><div class="form-stack"><div class="field-group"><label for="id_father">Cha</label>{{ form.father }}</div><div class="field-group"><label for="id_mother">Mẹ</label>{{ form.mother }}</div><div class="message message-info">Hệ thống sẽ tự nối quan hệ cha, mẹ và con.</div></div></section>
+    <section class="wizard-panel" data-step="3"><div class="confirmation-panel"><span class="avatar profile-avatar" id="confirmInitials">?</span><h2 id="confirmName">Thành viên mới</h2><p id="confirmDetails">Kiểm tra thông tin trước khi lưu.</p><dl><div><dt>Cha</dt><dd id="confirmFather">Chưa xác định</dd></div><div><dt>Mẹ</dt><dd id="confirmMother">Chưa xác định</dd></div></dl></div></section>
+    <div class="wizard-actions"><button class="secondary-button" id="wizardPrevious" type="button" hidden>Quay lại</button><button class="primary-button" id="wizardNext" type="button">Tiếp tục</button><button class="primary-button" id="wizardSubmit" type="submit" hidden><svg aria-hidden="true"><use href="#icon-check"></use></svg><span>Xác nhận thêm</span></button></div>
+  </form>
+{% endblock %}

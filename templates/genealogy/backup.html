@@ -1,0 +1,28 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Sao lưu và khôi phục{% endblock %}
+{% block bar_title %}Sao lưu dữ liệu{% endblock %}
+{% block content %}
+  <header class="page-heading"><p class="eyebrow">Dành cho quản trị viên</p><h1>Sao lưu và khôi phục</h1><p class="secondary-text">Tệp ZIP chứa Excel và toàn bộ ảnh đại diện.</p></header>
+
+  {% if backup_overdue %}<div class="message message-error"><strong>Cần sao lưu ngay.</strong> Chưa có bản sao lưu hoặc bản gần nhất đã quá 7 ngày.</div>{% endif %}
+  <section class="surface-section backup-section">
+    <h2>1. Xuất bản sao lưu</h2>
+    <p>{% if clan_settings.last_backup_at %}Lần gần nhất: {{ clan_settings.last_backup_at|date:"H:i, d/m/Y" }}{% else %}Chưa từng xuất backup.{% endif %}</p>
+    <a class="primary-button full-button" href="{% url 'genealogy:export_backup' %}">Tải ZIP sao lưu</a>
+    <p class="tree-help">Sau khi tải, hãy chép tệp sang USB hoặc ổ đĩa khác.</p>
+  </section>
+
+  <section class="surface-section backup-section">
+    <h2>2. Khôi phục toàn bộ</h2>
+    {% if preview %}
+      <div class="confirmation-panel">
+        <h3>Đã kiểm tra tệp backup</h3>
+        <dl><div><dt>Dòng họ</dt><dd>{{ preview.clan_name }}</dd></div><div><dt>Thành viên</dt><dd>{{ preview.counts.People }}</dd></div><div><dt>Quan hệ cha–con</dt><dd>{{ preview.counts.ParentChild }}</dd></div><div><dt>Hôn nhân</dt><dd>{{ preview.counts.Marriages }}</dd></div><div><dt>Ảnh</dt><dd>{{ preview.counts.Photos }}</dd></div></dl>
+      </div>
+      <div class="message message-error"><strong>Lưu ý:</strong> xác nhận sẽ thay toàn bộ dữ liệu hiện tại, không gộp hai cây.</div>
+      <div class="button-row backup-actions"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="secondary-button" type="submit">Hủy</button></form><form method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm"><button class="primary-button" type="submit">Xác nhận khôi phục</button></form></div>
+    {% else %}
+      <form method="post" enctype="multipart/form-data" class="form-stack">{% csrf_token %}<input type="hidden" name="action" value="upload"><div class="field-group"><label for="{{ form.backup_file.id_for_label }}">{{ form.backup_file.label }}</label>{{ form.backup_file }}{% for error in form.backup_file.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div><button class="secondary-button full-button" type="submit">Kiểm tra tệp ZIP</button></form>
+    {% endif %}
+  </section>
+{% endblock %}

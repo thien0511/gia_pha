@@ -1,0 +1,18 @@
+{% extends "genealogy/base.html" %}
+{% block title %}{% if person %}Chỉnh sửa {{ person.full_name }}{% else %}Thêm thành viên{% endif %}{% endblock %}
+{% block bar_title %}{% if person %}Chỉnh sửa hồ sơ{% else %}Thêm thành viên{% endif %}{% endblock %}
+{% block content %}
+  <header class="page-heading"><p class="eyebrow">Dành cho quản trị viên</p><h1>{% if person %}Chỉnh sửa {{ person.full_name }}{% else %}Thêm thành viên{% endif %}</h1><p class="secondary-text">Các ô chưa rõ có thể để trống.</p></header>
+  <form method="post" enctype="multipart/form-data" class="form-stack">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+      <div class="field-group{% if field.field.widget.input_type == 'checkbox' %} checkbox-field{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="wizard-actions"><a class="secondary-button" href="{% if person %}{% url 'genealogy:person_profile' person.pk %}{% else %}{% url 'genealogy:admin_family' %}{% endif %}">Hủy</a><button class="primary-button" type="submit">{% if person %}Lưu thay đổi{% else %}Thêm thành viên{% endif %}</button></div>
+  </form>
+{% endblock %}

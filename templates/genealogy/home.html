@@ -1,0 +1,22 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Trang chủ · Gia phả{% endblock %}
+{% block bar_title %}Trang chủ{% endblock %}
+{% block content %}
+  <header class="page-heading">
+    <p class="eyebrow">{{ clan_settings.clan_name }}</p>
+    <h1>Xin chào, {{ user.first_name|default:user.phone_number }}</h1>
+    <p class="secondary-text">{% if user.is_family_admin %}Tài khoản quản trị viên · Có quyền chỉnh sửa{% else %}Tài khoản thành viên · Chỉ xem{% endif %}</p>
+  </header>
+  <nav class="action-grid" aria-label="Chức năng chính">
+    <a class="action-tile" href="{% url 'genealogy:tree' %}"><svg aria-hidden="true"><use href="#icon-tree"></use></svg><span><strong>Xem gia phả</strong><small>Xem các đời trong dòng họ</small></span><b>›</b></a>
+    <a class="action-tile" href="{% url 'genealogy:person_search' %}"><svg aria-hidden="true"><use href="#icon-search"></use></svg><span><strong>Tìm người</strong><small>Tìm theo tên hoặc tên thường gọi</small></span><b>›</b></a>
+    <a class="action-tile" href="{% url 'genealogy:anniversaries' %}"><svg aria-hidden="true"><use href="#icon-calendar"></use></svg><span><strong>Ngày giỗ</strong><small>Xem lịch trong 30 ngày tới</small></span><b>›</b></a>
+    {% if user.is_family_admin %}<a class="action-tile" href="{% url 'genealogy:admin_family' %}"><svg aria-hidden="true"><use href="#icon-settings"></use></svg><span><strong>Quản lý dữ liệu</strong><small>Thành viên, quan hệ và tài khoản</small></span><b>›</b></a>{% endif %}
+  </nav>
+  <section class="surface-section">
+    <div class="section-heading"><h2>Ngày giỗ sắp tới</h2><a href="{% url 'genealogy:anniversaries' %}">Xem tất cả</a></div>
+    {% for item in anniversaries %}
+      <a class="person-row" href="{% url 'genealogy:person_profile' item.person.pk %}"><span class="avatar">{{ item.person.initials }}</span><span><strong>{{ item.person.full_name }}</strong><small>{% if item.days_until == 0 %}Hôm nay{% else %}Còn {{ item.days_until }} ngày{% endif %} · {{ item.lunar_label }}</small></span><b>›</b></a>
+    {% empty %}<div class="empty-state"><p>Không có ngày giỗ trong 30 ngày tới.</p></div>{% endfor %}
+  </section>
+{% endblock %}

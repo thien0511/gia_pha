@@ -1,0 +1,7 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Tạo tài khoản{% endblock %}
+{% block bar_title %}Tạo tài khoản{% endblock %}
+{% block content %}
+  <header class="page-heading"><p class="eyebrow">Dành cho quản trị viên</p><h1>Tạo tài khoản</h1><p class="secondary-text">PIN phải có đúng sáu chữ số.</p></header>
+  <form method="post" class="form-stack">{% csrf_token %}{% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}{% for field in form %}<div class="field-group"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>{% endfor %}<button class="primary-button full-button" type="submit">Tạo tài khoản</button></form>
+{% endblock %}

@@ -1,0 +1,34 @@
+from django.urls import path
+
+from . import views
+
+
+app_name = "genealogy"
+
+urlpatterns = [
+    path("login/", views.login_view, name="login"),
+    path("logout/", views.logout_view, name="logout"),
+    path("", views.home, name="home"),
+    path("tree/", views.family_tree, name="tree"),
+    path("people/search/", views.person_search, name="person_search"),
+    path("people/<uuid:person_id>/", views.person_profile, name="person_profile"),
+    path("anniversaries/", views.anniversaries, name="anniversaries"),
+    path("admin-family/", views.admin_family, name="admin_family"),
+    path("admin-family/add-child/", views.add_child, name="add_child"),
+    path("admin-family/<uuid:person_id>/add-child/", views.add_child, name="add_child_for_person"),
+    path("admin-family/<uuid:person_id>/edit/", views.edit_person, name="edit_person"),
+    path("admin-family/people/create/", views.create_person, name="create_person"),
+    path("admin-family/<uuid:person_id>/delete/", views.delete_person, name="delete_person"),
+    path("admin-family/<uuid:person_id>/restore/", views.restore_person, name="restore_person"),
+    path("backup/", views.backup_manage, name="backup_manage"),
+    path("backup/export/", views.export_backup, name="export_backup"),
+    path("admin-family/accounts/", views.account_list, name="account_list"),
+    path("admin-family/accounts/create/", views.account_create, name="account_create"),
+    path("admin-family/accounts/<int:account_id>/pin/", views.account_reset_pin, name="account_reset_pin"),
+    path("admin-family/accounts/<int:account_id>/toggle/", views.account_toggle_active, name="account_toggle_active"),
+    path("admin-family/accounts/<int:account_id>/unlock/", views.account_unlock_attempts, name="account_unlock_attempts"),
+    path("admin-family/<uuid:person_id>/add-relative/", views.add_relative, name="add_relative"),
+    path("admin-family/<uuid:person_id>/set-root/", views.set_root_person, name="set_root_person"),
+    path("tree/export.png", views.export_tree_png, name="export_tree_png"),
+    path("qa/responsive/", views.responsive_qa, name="responsive_qa"),
+]

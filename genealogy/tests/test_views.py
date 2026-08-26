@@ -1,0 +1,206 @@
+import io
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from PIL import Image
+
+from genealogy.models import Account, ClanSettings, Marriage, ParentChild, Person
+
+
+@override_settings(PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"])
+class ViewTests(TestCase):
+    def setUp(self):
+        self.father = Person.objects.create(full_name="Nguyễn Văn Minh", gender=Person.Gender.MALE, birth_year=1950)
+        self.viewer = Account.objects.create_user(
+            phone_number="0912345678", password="123456", first_name="Bác Minh", linked_person=self.father
+        )
+        self.admin = Account.objects.create_user(
+            phone_number="0987000000", password="654321", first_name="Quản trị", role=Account.Role.ADMIN
+        )
+
+    def login(self, phone="0912345678", pin="123456"):
+        return self.client.post(reverse("genealogy:login"), {"phone_number": phone, "pin": pin})
+
+    def test_viewer_can_login_and_search_without_accents(self):
+        response = self.login()
+        self.assertRedirects(response, reverse("genealogy:home"))
+        response = self.client.get(reverse("genealogy:person_search"), {"q": "Nguyen Van Minh"})
+        self.assertContains(response, "Nguyễn Văn Minh")
+
+    def test_login_next_parameter_cannot_redirect_outside_application(self):
+        response = self.client.post(
+            reverse("genealogy:login") + "?next=https://example.invalid/steal",
+            {"phone_number": "0912345678", "pin": "123456"},
+        )
+        self.assertRedirects(response, reverse("genealogy:home"))
+
+    def test_viewer_cannot_open_admin_screen(self):
+        self.login()
+        response = self.client.get(reverse("genealogy:admin_family"))
+        self.assertRedirects(response, reverse("genealogy:home"))
+
+    def test_viewer_cannot_export_backup(self):
+        self.login()
+        response = self.client.get(reverse("genealogy:export_backup"))
+        self.assertRedirects(response, reverse("genealogy:home"))
+
+    def test_admin_can_export_backup_zip(self):
+        self.login(phone="0987000000", pin="654321")
+        response = self.client.get(reverse("genealogy:export_backup"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/zip")
+        self.assertTrue(response.content.startswith(b"PK"))
+
+    def test_admin_can_create_lock_and_reset_account_pin(self):
+        self.login(phone="0987000000", pin="654321")
+        response = self.client.post(
+            reverse("genealogy:account_create"),
+            {
+                "phone_number": "0901 222 333",
+                "first_name": "Bác An",
+                "role": Account.Role.VIEWER,
+                "linked_person": "",
+                "pin": "112233",
+                "pin_confirm": "112233",
+            },
+        )
+        created = Account.objects.get(phone_number="+84901222333")
+        self.assertRedirects(response, reverse("genealogy:account_list"))
+        self.assertTrue(created.check_password("112233"))
+
+        response = self.client.post(
+            reverse("genealogy:account_reset_pin", args=[self.viewer.pk]),
+            {"pin": "445566", "pin_confirm": "445566"},
+        )
+        self.assertRedirects(response, reverse("genealogy:account_list"))
+        self.viewer.refresh_from_db()
+        self.assertTrue(self.viewer.check_password("445566"))
+
+        response = self.client.post(reverse("genealogy:account_toggle_active", args=[created.pk]))
+        self.assertRedirects(response, reverse("genealogy:account_list"))
+        created.refresh_from_db()
+        self.assertFalse(created.is_active)
+
+    def test_admin_cannot_lock_current_account(self):
+        self.login(phone="0987000000", pin="654321")
+        response = self.client.post(reverse("genealogy:account_toggle_active", args=[self.admin.pk]))
+        self.assertRedirects(response, reverse("genealogy:account_list"))
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+    def test_admin_can_add_parent_spouse_sibling_and_choose_root(self):
+        self.login(phone="0987000000", pin="654321")
+        common = {"birth_year": "", "familiar_name": "", "confirm_duplicate": ""}
+        self.client.post(
+            reverse("genealogy:add_relative", args=[self.father.pk]),
+            {**common, "relation_type": "parent", "full_name": "Nguyễn Văn Ông", "gender": Person.Gender.MALE},
+        )
+        parent = Person.objects.get(full_name="Nguyễn Văn Ông")
+        self.assertTrue(ParentChild.objects.filter(parent=parent, child=self.father).exists())
+
+        self.client.post(
+            reverse("genealogy:add_relative", args=[self.father.pk]),
+            {**common, "relation_type": "spouse", "full_name": "Trần Thị Vợ", "gender": Person.Gender.FEMALE},
+        )
+        spouse = Person.objects.get(full_name="Trần Thị Vợ")
+        self.assertFalse(spouse.is_clan_member)
+        self.assertTrue(Marriage.objects.filter(spouse_one=self.father, spouse_two=spouse).exists())
+
+        self.client.post(
+            reverse("genealogy:add_relative", args=[self.father.pk]),
+            {**common, "relation_type": "sibling", "full_name": "Nguyễn Văn Em", "gender": Person.Gender.MALE},
+        )
+        sibling = Person.objects.get(full_name="Nguyễn Văn Em")
+        self.assertTrue(ParentChild.objects.filter(parent=parent, child=sibling).exists())
+
+        response = self.client.post(reverse("genealogy:set_root_person", args=[parent.pk]))
+        self.assertRedirects(response, reverse("genealogy:person_profile", args=[parent.pk]))
+        self.assertEqual(ClanSettings.load().root_person, parent)
+
+    def test_member_can_export_tree_as_valid_png(self):
+        settings = ClanSettings.load()
+        settings.root_person = self.father
+        settings.save()
+        self.login()
+        response = self.client.get(reverse("genealogy:export_tree_png"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/png")
+        image = Image.open(io.BytesIO(response.content))
+        self.assertEqual(image.format, "PNG")
+        self.assertGreaterEqual(image.width, 1200)
+        self.assertGreaterEqual(image.height, 400)
+
+    def test_admin_can_add_child(self):
+        self.login(phone="0987000000", pin="654321")
+        response = self.client.post(
+            reverse("genealogy:add_child_for_person", args=[self.father.pk]),
+            {
+                "full_name": "Nguyễn Văn Nam",
+                "birth_year": 1985,
+                "gender": Person.Gender.MALE,
+                "father": self.father.pk,
+                "mother": "",
+            },
+        )
+        child = Person.objects.get(full_name="Nguyễn Văn Nam")
+        self.assertRedirects(response, reverse("genealogy:person_profile", args=[child.pk]))
+        self.assertTrue(ParentChild.objects.filter(parent=self.father, child=child).exists())
+
+    def test_admin_can_create_first_person_without_existing_parent(self):
+        self.login(phone="0987000000", pin="654321")
+        response = self.client.post(
+            reverse("genealogy:create_person"),
+            {
+                "full_name": "Nguyễn Văn Thủy Tổ",
+                "gender": Person.Gender.MALE,
+                "memorial_calendar": Person.CalendarType.LUNAR,
+                "is_clan_member": "on",
+            },
+        )
+        person = Person.objects.get(full_name="Nguyễn Văn Thủy Tổ")
+        self.assertRedirects(response, reverse("genealogy:person_profile", args=[person.pk]))
+        self.assertEqual(ClanSettings.load().root_person, person)
+
+    def test_three_failed_logins_lock_account(self):
+        for _ in range(3):
+            response = self.client.post(
+                reverse("genealogy:login"), {"phone_number": "0912345678", "pin": "000000"}
+            )
+        self.viewer.refresh_from_db()
+        self.assertTrue(self.viewer.is_temporarily_locked)
+        self.assertContains(response, "tạm khóa")
+
+    def test_viewer_cannot_edit_person_by_direct_request(self):
+        self.login()
+        response = self.client.post(
+            reverse("genealogy:edit_person", args=[self.father.pk]),
+            {"full_name": "Tên bị sửa", "gender": Person.Gender.MALE},
+        )
+        self.assertRedirects(response, reverse("genealogy:home"))
+        self.father.refresh_from_db()
+        self.assertEqual(self.father.full_name, "Nguyễn Văn Minh")
+
+    def test_admin_can_edit_delete_and_restore_person(self):
+        self.login(phone="0987000000", pin="654321")
+        response = self.client.post(
+            reverse("genealogy:edit_person", args=[self.father.pk]),
+            {
+                "full_name": "Nguyễn Văn Minh Mới",
+                "gender": Person.Gender.MALE,
+                "memorial_calendar": Person.CalendarType.LUNAR,
+                "is_clan_member": "on",
+            },
+        )
+        self.assertRedirects(response, reverse("genealogy:person_profile", args=[self.father.pk]))
+        self.father.refresh_from_db()
+        self.assertEqual(self.father.full_name, "Nguyễn Văn Minh Mới")
+
+        response = self.client.post(reverse("genealogy:delete_person", args=[self.father.pk]))
+        self.assertRedirects(response, reverse("genealogy:admin_family"))
+        self.father.refresh_from_db()
+        self.assertIsNotNone(self.father.deleted_at)
+
+        response = self.client.post(reverse("genealogy:restore_person", args=[self.father.pk]))
+        self.assertRedirects(response, reverse("genealogy:admin_family"))
+        self.father.refresh_from_db()
+        self.assertIsNone(self.father.deleted_at)

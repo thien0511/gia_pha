@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ứng dụng cây gia phả gia đình">
+  <title>{% block title %}Gia phả{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  {% include "genealogy/_icons.html" %}
+  <div class="app-shell">
+    {% if user.is_authenticated %}
+      <header class="app-bar">
+        {% if request.resolver_match.url_name != 'home' %}
+          <button class="app-bar-action" type="button" data-back>
+            <svg aria-hidden="true"><use href="#icon-arrow-left"></use></svg><span>Quay lại</span>
+          </button>
+        {% else %}<span></span>{% endif %}
+        <strong>{% block bar_title %}Gia phả{% endblock %}</strong>
+        {% if request.resolver_match.url_name != 'home' %}
+          <a class="app-bar-action" href="{% url 'genealogy:home' %}">
+            <svg aria-hidden="true"><use href="#icon-home"></use></svg><span>Trang chủ</span>
+          </a>
+        {% else %}
+          <form method="post" action="{% url 'genealogy:logout' %}">{% csrf_token %}<button class="app-bar-action" type="submit"><svg aria-hidden="true"><use href="#icon-log-out"></use></svg><span>Đăng xuất</span></button></form>
+        {% endif %}
+      </header>
+    {% endif %}
+    <main class="page-content {% block main_class %}{% endblock %}">
+      {% if messages %}
+        <div class="messages" aria-live="polite">
+          {% for message in messages %}<div class="message message-{{ message.tags|default:'info' }}">{{ message }}</div>{% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  <script src="{% static 'js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

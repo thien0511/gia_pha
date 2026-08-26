@@ -1,0 +1,28 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Đăng nhập · Gia phả{% endblock %}
+{% block main_class %}login-page{% endblock %}
+{% block content %}
+  <div class="brand-mark" aria-hidden="true">G</div>
+  <p class="eyebrow">Gia phả họ Nguyễn</p>
+  <h1>Chào mừng trở về</h1>
+  <p class="intro">Đăng nhập để xem thông tin gia đình và ngày giỗ.</p>
+  <form method="post" class="form-stack" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="message message-error" role="alert">{{ form.non_field_errors|striptags }}</div>{% endif %}
+    <div class="field-group">
+      <label for="{{ form.phone_number.id_for_label }}">Số điện thoại</label>
+      <input id="{{ form.phone_number.id_for_label }}" name="phone_number" type="tel" inputmode="tel" autocomplete="username" value="{{ form.phone_number.value|default:'' }}" placeholder="Ví dụ: 0912 345 678" required>
+      {% for error in form.phone_number.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+    </div>
+    <div class="field-group">
+      <label for="{{ form.pin.id_for_label }}">Mã PIN 6 số</label>
+      <input id="{{ form.pin.id_for_label }}" name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" placeholder="••••••" required>
+      {% for error in form.pin.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+    </div>
+    <button class="primary-button full-button" type="submit"><svg aria-hidden="true"><use href="#icon-lock"></use></svg><span>Đăng nhập</span></button>
+  </form>
+  <div class="sample-box">
+    <p><strong>Thành viên mẫu:</strong> 0912 345 678 · PIN 123456</p>
+    <p><strong>Quản trị viên mẫu:</strong> 0987 000 000 · PIN 654321</p>
+  </div>
+{% endblock %}

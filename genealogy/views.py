@@ -1,0 +1,465 @@
+import unicodedata
+import uuid
+from datetime import timedelta
+from functools import wraps
+
+from django.contrib import messages
+from django.conf import settings as django_settings
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.db import transaction
+from django.db import DatabaseError
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+
+from .forms import (
+    AccountCreateForm,
+    AddChildForm,
+    AddRelativeForm,
+    BackupUploadForm,
+    LoginForm,
+    PersonForm,
+    ResetPinForm,
+)
+from .models import Account, ClanSettings, Marriage, ParentChild, Person
+from .services.calendar import upcoming_anniversaries
+from .services.backup import BackupError, create_backup_bytes, inspect_backup, restore_backup
+from .services.export_tree import build_tree_png
+from .services.tree import active_people, descendant_generations, family_chart_data, relationships_for
+
+
+def normalize_search(value):
+    normalized = unicodedata.normalize("NFD", value or "")
+    normalized = "".join(char for char in normalized if unicodedata.category(char) != "Mn")
+    return normalized.replace("đ", "d").replace("Đ", "D").casefold().strip()
+
+
+def family_admin_required(view_func):
+    @wraps(view_func)
+    @login_required
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_family_admin:
+            messages.error(request, "Chức năng này chỉ dành cho quản trị viên.")
+            return redirect("genealogy:home")
+        return view_func(request, *args, **kwargs)
+
+    return wrapped
+
+
+def login_view(request):
+    if request.user.is_authenticated:
+        return redirect("genealogy:home")
+    form = LoginForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        phone = form.cleaned_data["phone_number"]
+        pin = form.cleaned_data["pin"]
+        account = Account.objects.filter(phone_number=phone).first()
+        if account and account.is_temporarily_locked:
+            form.add_error(None, "Tài khoản đang tạm khóa. Hãy nhờ quản trị viên mở khóa.")
+        else:
+            user = authenticate(request, phone_number=phone, password=pin)
+            if user and user.is_active:
+                user.clear_login_failures()
+                login(request, user)
+                next_url = request.GET.get("next")
+                if next_url and url_has_allowed_host_and_scheme(
+                    next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+                ):
+                    return redirect(next_url)
+                return redirect("genealogy:home")
+            if account:
+                account.register_failed_login()
+                if account.is_temporarily_locked:
+                    form.add_error(None, "Tài khoản đã tạm khóa sau ba lần nhập sai.")
+                else:
+                    remaining = 3 - account.failed_login_attempts
+                    form.add_error(None, f"Số điện thoại hoặc PIN chưa đúng. Còn {remaining} lần thử.")
+            else:
+                form.add_error(None, "Số điện thoại hoặc PIN chưa đúng.")
+    return render(request, "genealogy/login.html", {"form": form})
+
+
+@login_required
+def logout_view(request):
+    if request.method == "POST":
+        logout(request)
+        return redirect("genealogy:login")
+    raise Http404
+
+
+@login_required
+def home(request):
+    settings = ClanSettings.load()
+    anniversaries = upcoming_anniversaries(days=30)
+    return render(
+        request,
+        "genealogy/home.html",
+        {"clan_settings": settings, "anniversaries": anniversaries[:3]},
+    )
+
+
+@login_required
+def person_search(request):
+    query = request.GET.get("q", "").strip()
+    people = list(active_people().prefetch_related("parent_links__parent"))
+    if query:
+        needle = normalize_search(query)
+        people = [
+            person
+            for person in people
+            if needle in normalize_search(f"{person.full_name} {person.familiar_name}")
+        ]
+    results = []
+    for person in people[:50]:
+        parents = [
+            link.parent for link in person.parent_links.all()
+            if link.parent.deleted_at is None
+        ]
+        results.append({"person": person, "parents": parents})
+    return render(
+        request,
+        "genealogy/search.html",
+        {"query": query, "people": people[:50], "results": results},
+    )
+
+
+@login_required
+def person_profile(request, person_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    return render(
+        request,
+        "genealogy/profile.html",
+        {"person": person, **relationships_for(person)},
+    )
+
+
+@xframe_options_sameorigin
+@login_required
+def family_tree(request):
+    settings = ClanSettings.load()
+    focus_id = request.GET.get("focus")
+    focus = active_people().filter(pk=focus_id).first() if focus_id else None
+    if not focus:
+        focus = request.user.linked_person or settings.root_person or active_people().first()
+    context = {
+        "clan_settings": settings,
+        "focus": focus,
+        "generations": descendant_generations(settings.root_person, max_generations=5),
+        "chart_data": family_chart_data(settings.root_person),
+    }
+    if focus:
+        context.update(relationships_for(focus))
+    return render(request, "genealogy/tree.html", context)
+
+
+@login_required
+def anniversaries(request):
+    items = upcoming_anniversaries(days=30)
+    groups = {
+        "Hôm nay": [item for item in items if item.days_until == 0],
+        "7 ngày tới": [item for item in items if 0 < item.days_until <= 7],
+        "30 ngày tới": [item for item in items if 7 < item.days_until <= 30],
+    }
+    return render(request, "genealogy/anniversaries.html", {"groups": groups})
+
+
+@family_admin_required
+def admin_family(request):
+    query = request.GET.get("q", "").strip()
+    people = list(active_people())
+    if query:
+        needle = normalize_search(query)
+        people = [person for person in people if needle in normalize_search(person.full_name)]
+    deleted_people = Person.objects.filter(deleted_at__isnull=False).order_by("-deleted_at")
+    settings = ClanSettings.load()
+    return render(
+        request,
+        "genealogy/admin_family.html",
+        {"people": people, "deleted_people": deleted_people, "query": query, "clan_settings": settings},
+    )
+
+
+@family_admin_required
+def add_child(request, person_id=None):
+    focus_person = get_object_or_404(active_people(), pk=person_id) if person_id else None
+    form = AddChildForm(request.POST or None, focus_person=focus_person)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            child = Person.objects.create(
+                full_name=form.cleaned_data["full_name"],
+                familiar_name=form.cleaned_data["familiar_name"],
+                birth_year=form.cleaned_data["birth_year"],
+                gender=form.cleaned_data["gender"],
+            )
+            for parent in (form.cleaned_data.get("father"), form.cleaned_data.get("mother")):
+                if parent:
+                    ParentChild.objects.create(parent=parent, child=child)
+        messages.success(request, f"Đã thêm {child.full_name} vào cây gia phả.")
+        return redirect("genealogy:person_profile", person_id=child.pk)
+    return render(request, "genealogy/add_child.html", {"form": form, "focus_person": focus_person})
+
+
+@family_admin_required
+def restore_person(request, person_id):
+    if request.method != "POST":
+        raise Http404
+    person = get_object_or_404(Person, pk=person_id, deleted_at__isnull=False)
+    person.restore()
+    messages.success(request, f"Đã khôi phục hồ sơ {person.full_name}.")
+    return redirect("genealogy:admin_family")
+
+
+@family_admin_required
+def edit_person(request, person_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    form = PersonForm(request.POST or None, request.FILES or None, instance=person)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"Đã cập nhật hồ sơ {person.full_name}.")
+        return redirect("genealogy:person_profile", person_id=person.pk)
+    return render(request, "genealogy/edit_person.html", {"form": form, "person": person})
+
+
+@family_admin_required
+def create_person(request):
+    form = PersonForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        person = form.save()
+        settings = ClanSettings.load()
+        if person.is_clan_member and not settings.root_person:
+            settings.root_person = person
+            settings.save(update_fields=["root_person"])
+            messages.success(request, f"Đã thêm {person.full_name} và chọn làm thủy tổ đầu tiên.")
+        else:
+            messages.success(request, f"Đã thêm hồ sơ {person.full_name}.")
+        return redirect("genealogy:person_profile", person_id=person.pk)
+    return render(request, "genealogy/edit_person.html", {"form": form, "person": None})
+
+
+@family_admin_required
+def delete_person(request, person_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    if request.method == "POST":
+        person.soft_delete()
+        messages.success(request, f"Đã chuyển hồ sơ {person.full_name} vào thùng rác.")
+        return redirect("genealogy:admin_family")
+    return render(request, "genealogy/confirm_delete.html", {"person": person})
+
+
+@family_admin_required
+def export_backup(request):
+    payload = create_backup_bytes()
+    now = timezone.now()
+    settings = ClanSettings.load()
+    settings.last_backup_at = now
+    settings.save(update_fields=["last_backup_at"])
+    filename = now.strftime("gia-pha-backup-%Y%m%d-%H%M.zip")
+    response = HttpResponse(payload, content_type="application/zip")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@family_admin_required
+def backup_manage(request):
+    form = BackupUploadForm()
+    preview = None
+    pending_name = request.session.get("pending_backup_name")
+    action = request.POST.get("action") if request.method == "POST" else None
+
+    if action == "upload":
+        form = BackupUploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            uploaded = form.cleaned_data["backup_file"]
+            data = uploaded.read()
+            try:
+                preview = inspect_backup(data)
+            except BackupError as exc:
+                form.add_error("backup_file", str(exc))
+            else:
+                if pending_name and default_storage.exists(pending_name):
+                    default_storage.delete(pending_name)
+                pending_name = default_storage.save(
+                    f"backup_uploads/{uuid.uuid4()}.zip", ContentFile(data)
+                )
+                request.session["pending_backup_name"] = pending_name
+                request.session["pending_backup_preview"] = preview
+    elif action == "cancel":
+        if pending_name and default_storage.exists(pending_name):
+            default_storage.delete(pending_name)
+        request.session.pop("pending_backup_name", None)
+        request.session.pop("pending_backup_preview", None)
+        messages.info(request, "Đã hủy khôi phục. Dữ liệu hiện tại không thay đổi.")
+        return redirect("genealogy:backup_manage")
+    elif action == "confirm":
+        if not pending_name or not default_storage.exists(pending_name):
+            messages.error(request, "Tệp chờ khôi phục không còn tồn tại. Hãy chọn lại tệp ZIP.")
+            return redirect("genealogy:backup_manage")
+        with default_storage.open(pending_name, "rb") as source:
+            data = source.read()
+        current = create_backup_bytes()
+        safety_name = timezone.now().strftime("backups/truoc-khoi-phuc-%Y%m%d-%H%M%S.zip")
+        default_storage.save(safety_name, ContentFile(current))
+        try:
+            result = restore_backup(data, request.user)
+        except (BackupError, DatabaseError, KeyError, OSError, ValueError) as exc:
+            messages.error(request, f"Không thể khôi phục: {exc}. Dữ liệu cũ được giữ nguyên.")
+        else:
+            default_storage.delete(pending_name)
+            request.session.pop("pending_backup_name", None)
+            request.session.pop("pending_backup_preview", None)
+            messages.success(
+                request,
+                f"Đã khôi phục {result['counts']['People']} người. Một bản an toàn của dữ liệu cũ đã được lưu.",
+            )
+            return redirect("genealogy:backup_manage")
+
+    if preview is None and pending_name:
+        preview = request.session.get("pending_backup_preview")
+    settings = ClanSettings.load()
+    backup_overdue = not settings.last_backup_at or settings.last_backup_at < timezone.now() - timedelta(days=7)
+    return render(
+        request,
+        "genealogy/backup.html",
+        {"form": form, "preview": preview, "clan_settings": settings, "backup_overdue": backup_overdue},
+    )
+
+
+@family_admin_required
+def account_list(request):
+    accounts = Account.objects.select_related("linked_person").order_by("role", "first_name", "phone_number")
+    return render(request, "genealogy/account_list.html", {"accounts": accounts})
+
+
+@family_admin_required
+def account_create(request):
+    form = AccountCreateForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        if Account.objects.count() >= 10:
+            form.add_error(None, "MVP hỗ trợ tối đa 10 tài khoản. Hãy khóa hoặc xoá tài khoản không dùng trước.")
+        else:
+            account = Account.objects.create_user(
+                phone_number=form.cleaned_data["phone_number"],
+                password=form.cleaned_data["pin"],
+                first_name=form.cleaned_data["first_name"],
+                role=form.cleaned_data["role"],
+                linked_person=form.cleaned_data.get("linked_person"),
+                is_staff=form.cleaned_data["role"] == Account.Role.ADMIN,
+            )
+            messages.success(request, f"Đã tạo tài khoản cho {account.first_name}.")
+            return redirect("genealogy:account_list")
+    return render(request, "genealogy/account_form.html", {"form": form})
+
+
+@family_admin_required
+def account_reset_pin(request, account_id):
+    account = get_object_or_404(Account, pk=account_id)
+    form = ResetPinForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        account.set_password(form.cleaned_data["pin"])
+        account.failed_login_attempts = 0
+        account.locked_until = None
+        account.save(update_fields=["password", "failed_login_attempts", "locked_until"])
+        if account.pk == request.user.pk:
+            update_session_auth_hash(request, account)
+        messages.success(request, f"Đã đặt PIN mới cho {account.first_name or account.phone_number}.")
+        return redirect("genealogy:account_list")
+    return render(request, "genealogy/reset_pin.html", {"form": form, "account": account})
+
+
+@family_admin_required
+def account_toggle_active(request, account_id):
+    if request.method != "POST":
+        raise Http404
+    account = get_object_or_404(Account, pk=account_id)
+    if account.pk == request.user.pk:
+        messages.error(request, "Không thể tự khóa tài khoản đang đăng nhập.")
+        return redirect("genealogy:account_list")
+    account.is_active = not account.is_active
+    if account.is_active:
+        account.failed_login_attempts = 0
+        account.locked_until = None
+    account.save(update_fields=["is_active", "failed_login_attempts", "locked_until"])
+    state = "mở khóa" if account.is_active else "khóa"
+    messages.success(request, f"Đã {state} tài khoản {account.first_name or account.phone_number}.")
+    return redirect("genealogy:account_list")
+
+
+@family_admin_required
+def account_unlock_attempts(request, account_id):
+    if request.method != "POST":
+        raise Http404
+    account = get_object_or_404(Account, pk=account_id)
+    account.clear_login_failures()
+    messages.success(request, f"Đã bỏ khóa tạm thời cho {account.first_name or account.phone_number}.")
+    return redirect("genealogy:account_list")
+
+
+@family_admin_required
+def add_relative(request, person_id):
+    focus_person = get_object_or_404(active_people(), pk=person_id)
+    form = AddRelativeForm(request.POST or None, focus_person=focus_person)
+    if request.method == "POST" and form.is_valid():
+        relation = form.cleaned_data["relation_type"]
+        with transaction.atomic():
+            relative = Person.objects.create(
+                full_name=form.cleaned_data["full_name"],
+                familiar_name=form.cleaned_data["familiar_name"],
+                birth_year=form.cleaned_data["birth_year"],
+                gender=form.cleaned_data["gender"],
+                is_clan_member=(
+                    focus_person.is_clan_member and relation != AddRelativeForm.RelationType.SPOUSE
+                ),
+            )
+            if relation == AddRelativeForm.RelationType.PARENT:
+                ParentChild.objects.create(parent=relative, child=focus_person)
+            elif relation == AddRelativeForm.RelationType.SPOUSE:
+                Marriage.objects.create(spouse_one=focus_person, spouse_two=relative)
+            else:
+                for parent_link in focus_person.parent_links.select_related("parent"):
+                    ParentChild.objects.create(parent=parent_link.parent, child=relative)
+        relation_label = dict(AddRelativeForm.RelationType.choices)[relation].lower()
+        messages.success(
+            request,
+            f"Đã thêm {relative.full_name} là {relation_label} của {focus_person.full_name}.",
+        )
+        return redirect("genealogy:person_profile", person_id=relative.pk)
+    return render(request, "genealogy/add_relative.html", {"form": form, "person": focus_person})
+
+
+@family_admin_required
+def set_root_person(request, person_id):
+    if request.method != "POST":
+        raise Http404
+    person = get_object_or_404(active_people(), pk=person_id, is_clan_member=True)
+    settings = ClanSettings.load()
+    settings.root_person = person
+    settings.save(update_fields=["root_person"])
+    messages.success(request, f"Đã chọn {person.full_name} làm thủy tổ của cây.")
+    return redirect("genealogy:person_profile", person_id=person.pk)
+
+
+@login_required
+def export_tree_png(request):
+    settings = ClanSettings.load()
+    focus_id = request.GET.get("focus")
+    root = active_people().filter(pk=focus_id).first() if focus_id else settings.root_person
+    if not root:
+        messages.error(request, "Chưa có thủy tổ hoặc nhánh để xuất.")
+        return redirect("genealogy:tree")
+    payload = build_tree_png(root, settings.clan_name)
+    filename = f"cay-gia-pha-{str(root.pk)[:8]}.png"
+    response = HttpResponse(payload, content_type="image/png")
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@family_admin_required
+def responsive_qa(request):
+    if not django_settings.DEBUG:
+        raise Http404
+    return render(request, "genealogy/responsive_qa.html")

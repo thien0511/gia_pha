@@ -1,0 +1,38 @@
+{% extends "genealogy/base.html" %}
+{% load static %}
+{% block title %}Cây gia phả{% endblock %}
+{% block bar_title %}Cây gia phả{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'vendor/family-chart/family-chart.css' %}">{% endblock %}
+{% block content %}
+  <header class="page-heading"><p class="eyebrow">Nhánh thủy tổ {% if clan_settings.root_person %}{{ clan_settings.root_person.full_name }}{% endif %}</p><h1>Cây gia phả</h1>{% if focus %}<p class="secondary-text">Đang xem quanh {{ focus.full_name }}</p>{% endif %}</header>
+  {% if focus %}
+    <div class="button-row tree-export-actions"><a class="secondary-button" href="{% url 'genealogy:export_tree_png' %}">Tải ảnh toàn cây</a>{% if focus != clan_settings.root_person %}<a class="secondary-button" href="{% url 'genealogy:export_tree_png' %}?focus={{ focus.pk }}">Tải ảnh nhánh này</a>{% endif %}</div>
+    <div class="tree-toolbar" aria-label="Điều khiển cây gia phả">
+      <button class="secondary-button" type="button" data-tree-zoom="out" aria-label="Thu nhỏ cây">− <span>Thu nhỏ</span></button>
+      <button class="secondary-button" type="button" data-tree-zoom="reset"><span>Về giữa</span></button>
+      <button class="secondary-button" type="button" data-tree-zoom="in" aria-label="Phóng to cây">+ <span>Phóng to</span></button>
+    </div>
+    <section class="family-chart-panel" aria-labelledby="familyChartHeading">
+      <h2 id="familyChartHeading">Toàn bộ cây</h2>
+      <p class="secondary-text">Chạm một lần để đưa người đó về giữa. Chạm lại để mở hồ sơ.</p>
+      <div id="FamilyChart" class="f3 family-chart-canvas" data-focus-id="{{ focus.pk }}" data-profile-url="{% url 'genealogy:person_profile' focus.pk %}"></div>
+      <p id="familyChartStatus" class="tree-help" aria-live="polite">Đang tải cây tương tác…</p>
+    </section>
+    <h2 class="nearby-heading">Quan hệ gần</h2>
+    <section class="focus-tree" aria-label="Quan hệ quanh {{ focus.full_name }}">
+      <div class="focus-tree-inner" id="focusTreeInner">
+        {% if parents %}<p class="generation-label">Cha mẹ</p><div class="tree-row">{% for person in parents %}<a class="tree-person" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div><div class="tree-line"></div>{% endif %}
+        <p class="generation-label">Đang chọn</p><div class="tree-row"><a class="tree-person selected" href="{% url 'genealogy:person_profile' focus.pk %}"><span class="avatar">{{ focus.initials }}</span><strong>{{ focus.full_name }}</strong><small>{{ focus.lifespan }}</small></a>{% for person in spouses %}<span class="marriage-line"></span><a class="tree-person spouse" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div>
+        {% if children %}<div class="tree-line"></div><p class="generation-label">Con cái</p><div class="tree-row tree-children">{% for person in children %}<a class="tree-person" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div>{% endif %}
+      </div>
+    </section>
+    <p class="tree-help">Chạm vào một người để đặt họ làm trung tâm. Chạm lại người đang chọn để mở hồ sơ.</p>
+  {% else %}<div class="empty-state"><h2>Chưa có dữ liệu gia phả</h2>{% if user.is_family_admin %}<p>Hãy thêm thành viên và chọn thủy tổ trong phần quản lý.</p>{% endif %}</div>{% endif %}
+  {% if generations %}<section class="generation-summary"><h2>Các thế hệ từ thủy tổ</h2>{% for generation in generations %}<div><strong>Đời {{ forloop.counter }}</strong><span>{% for person in generation %}{{ person.full_name }}{% if not forloop.last %} · {% endif %}{% endfor %}</span></div>{% endfor %}</section>{% endif %}
+{% endblock %}
+{% block scripts %}
+  {{ chart_data|json_script:"familyChartData" }}
+  <script src="{% static 'vendor/family-chart/d3.min.js' %}"></script>
+  <script src="{% static 'vendor/family-chart/family-chart.min.js' %}"></script>
+  <script src="{% static 'js/family-tree.js' %}"></script>
+{% endblock %}

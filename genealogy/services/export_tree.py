@@ -36,11 +36,16 @@ def _spouse_names(person):
         if spouse.deleted_at is None:
             spouse_relations.append((marriage, spouse))
     spouse_relations.sort(key=lambda relation: (relation[0].wife_order, relation[1].full_name.casefold()))
+    wife_count = sum(
+        1
+        for marriage, spouse in spouse_relations
+        if marriage.wife is not None and marriage.wife.pk == spouse.pk
+    )
     names = []
     for marriage, spouse in spouse_relations:
         label = (
             marriage.wife_order_label
-            if marriage.wife is not None and marriage.wife.pk == spouse.pk
+            if wife_count > 1 and marriage.wife is not None and marriage.wife.pk == spouse.pk
             else ""
         )
         names.append(f"{label}: {spouse.full_name}" if label else spouse.full_name)

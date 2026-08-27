@@ -1,3 +1,5 @@
+from django.db.models import Q
+
 from genealogy.models import Marriage, ParentChild, Person
 
 
@@ -33,12 +35,33 @@ def relationships_for(person):
     spouse_relations.sort(
         key=lambda relation: (relation[0].wife_order, _birth_order(relation[1]))
     )
+    wife_count_by_husband = {}
+    for marriage, _ in spouse_relations:
+        husband = marriage.husband
+        if husband is None or husband.pk in wife_count_by_husband:
+            continue
+        husband_marriages = (
+            Marriage.objects.filter(Q(spouse_one=husband) | Q(spouse_two=husband))
+            .select_related("spouse_one", "spouse_two")
+        )
+        wife_count_by_husband[husband.pk] = sum(
+            1
+            for husband_marriage in husband_marriages
+            if husband_marriage.wife is not None
+            and husband_marriage.wife.deleted_at is None
+        )
     spouses = []
     for marriage, spouse in spouse_relations:
         wife = marriage.wife
         spouse.marriage_id = marriage.pk
         spouse.can_edit_wife_order = wife is not None
-        if wife is not None:
+        husband = marriage.husband
+        show_wife_rank = (
+            wife is not None
+            and husband is not None
+            and wife_count_by_husband.get(husband.pk, 0) > 1
+        )
+        if show_wife_rank:
             if wife.pk == person.pk:
                 person.wife_rank_label = marriage.wife_order_label
             if wife.pk == spouse.pk:
@@ -141,6 +164,17 @@ def family_chart_data(root):
     data = []
     wife_labels = {}
     wife_orders = {}
+    wife_count_by_husband = {}
+    for first_id, second_id, _ in marriage_links:
+        first = people[first_id]
+        second = people[second_id]
+        if first.gender == Person.Gender.MALE and second.gender == Person.Gender.FEMALE:
+            husband_id = first_id
+        elif second.gender == Person.Gender.MALE and first.gender == Person.Gender.FEMALE:
+            husband_id = second_id
+        else:
+            continue
+        wife_count_by_husband[husband_id] = wife_count_by_husband.get(husband_id, 0) + 1
     for first_id, second_id, wife_order in marriage_links:
         first = people[first_id]
         second = people[second_id]
@@ -150,7 +184,7 @@ def family_chart_data(root):
             husband_id, wife_id = second_id, first_id
         else:
             continue
-        if husband_id in descendant_ids:
+        if husband_id in descendant_ids and wife_count_by_husband.get(husband_id, 0) > 1:
             wife_labels[wife_id] = "Vợ cả" if wife_order == 1 else f"Vợ {wife_order}"
             wife_orders[wife_id] = wife_order
     for person_id in included_order:

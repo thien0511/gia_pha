@@ -45,6 +45,8 @@ class RelationshipValidationTests(TestCase):
         self.assertNotIn(str(spouse_parent.pk), ids)
         child_row = next(row for row in chart if row["id"] == str(self.child.pk))
         self.assertIn(str(spouse.pk), child_row["rels"]["spouses"])
+        spouse_row = next(row for row in chart if row["id"] == str(spouse.pk))
+        self.assertEqual(spouse_row["data"]["wife label"], "")
 
     def test_rejects_duplicate_wife_order_for_same_husband(self):
         husband = Person.objects.create(full_name="Nguyễn Văn Chồng", gender=Person.Gender.MALE)

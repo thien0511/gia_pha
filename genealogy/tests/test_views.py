@@ -281,6 +281,29 @@ class ViewTests(TestCase):
         second_marriage.refresh_from_db()
         self.assertEqual(second_marriage.wife_order, 3)
 
+    def test_profile_hides_wife_rank_when_husband_has_only_one_wife(self):
+        wife = Person.objects.create(
+            full_name="Trần Thị Duy Nhất",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        Marriage.objects.create(
+            spouse_one=self.father,
+            spouse_two=wife,
+            wife_order=1,
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        husband_profile = self.client.get(
+            reverse("genealogy:person_profile", args=[self.father.pk])
+        )
+        wife_profile = self.client.get(
+            reverse("genealogy:person_profile", args=[wife.pk])
+        )
+
+        self.assertNotContains(husband_profile, "Vợ cả")
+        self.assertNotContains(wife_profile, "Vợ cả")
+
     def test_admin_can_link_existing_parent_and_sibling(self):
         parent = Person.objects.create(full_name="Nguyễn Văn Ông", gender=Person.Gender.MALE)
         sibling = Person.objects.create(full_name="Nguyễn Văn Em", gender=Person.Gender.MALE)

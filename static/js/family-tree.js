@@ -39,6 +39,31 @@
     function isSamePoint(first,second){
       return Math.abs(first.x-second.x)<0.5&&Math.abs(first.y-second.y)<0.5;
     }
+    function assignMotherLanes(routes){
+      var routesByGeneration={};
+      routes.forEach(function(route){
+        var key=route.motherPosition.y+":"+route.childPosition.y;
+        (routesByGeneration[key]||(routesByGeneration[key]=[])).push(route);
+      });
+      Object.keys(routesByGeneration).forEach(function(key){
+        var generationRoutes=routesByGeneration[key];
+        var mothers=[];
+        generationRoutes.forEach(function(route){
+          if(!mothers.some(function(mother){return mother.id===route.mother.id;})){
+            mothers.push({id:route.mother.id,x:route.motherPosition.x});
+          }
+        });
+        mothers.sort(function(first,second){return first.x-second.x;});
+        generationRoutes.forEach(function(route){
+          var motherIndex=mothers.findIndex(function(mother){return mother.id===route.mother.id;});
+          var gap=route.childPosition.y-route.motherPosition.y;
+          var laneY=mothers.length===1
+            ?route.motherPosition.y+gap/2
+            :route.motherPosition.y+gap*(0.35+(0.3*motherIndex/(mothers.length-1)));
+          route.laneY=Math.round(laneY*1000)/1000;
+        });
+      });
+    }
     function routeChildLinksToMothers(){
       var cardPositions={};
       window.d3.select(container).selectAll(".card_cont").each(function(datum){
@@ -49,7 +74,9 @@
       paths.forEach(function(path){
         delete path.dataset.childId;
         delete path.dataset.connectedTo;
+        delete path.dataset.motherLane;
       });
+      var routes=[];
       data.forEach(function(child){
         var mother=(child.rels.parents||[]).map(function(id){return peopleById[id];}).find(function(parent){
           return parent&&parent.data.gender==="F";
@@ -57,24 +84,31 @@
         var childPosition=cardPositions[child.id];
         var motherPosition=mother&&cardPositions[mother.id];
         if(!childPosition||!motherPosition){return;}
+        routes.push({child:child,mother:mother,childPosition:childPosition,motherPosition:motherPosition});
+      });
+      assignMotherLanes(routes);
+      var usedPaths=new Set();
+      routes.forEach(function(route){
         var path=paths.find(function(candidate){
+          if(usedPaths.has(candidate)){return false;}
           var endpoints=pathEndpoints(candidate);
           if(!endpoints){return false;}
-          var childAtStart=isSamePoint(endpoints.start,childPosition);
-          var childAtEnd=isSamePoint(endpoints.end,childPosition);
+          var childAtStart=isSamePoint(endpoints.start,route.childPosition);
+          var childAtEnd=isSamePoint(endpoints.end,route.childPosition);
           var other=childAtStart?endpoints.end:(childAtEnd?endpoints.start:null);
-          return other&&Math.abs(other.y-motherPosition.y)<0.5&&Math.abs(other.y-childPosition.y)>0.5;
+          return other&&Math.abs(other.y-route.motherPosition.y)<0.5&&Math.abs(other.y-route.childPosition.y)>0.5;
         });
         if(!path){return;}
+        usedPaths.add(path);
         var endpoints=pathEndpoints(path);
-        var childAtStart=isSamePoint(endpoints.start,childPosition);
-        var middleY=(childPosition.y+motherPosition.y)/2;
+        var childAtStart=isSamePoint(endpoints.start,route.childPosition);
         path.setAttribute("d",childAtStart
-          ?"M"+childPosition.x+","+childPosition.y+"L"+childPosition.x+","+middleY+"L"+motherPosition.x+","+middleY+"L"+motherPosition.x+","+motherPosition.y
-          :"M"+motherPosition.x+","+motherPosition.y+"L"+motherPosition.x+","+middleY+"L"+childPosition.x+","+middleY+"L"+childPosition.x+","+childPosition.y
+          ?"M"+route.childPosition.x+","+route.childPosition.y+"L"+route.childPosition.x+","+route.laneY+"L"+route.motherPosition.x+","+route.laneY+"L"+route.motherPosition.x+","+route.motherPosition.y
+          :"M"+route.motherPosition.x+","+route.motherPosition.y+"L"+route.motherPosition.x+","+route.laneY+"L"+route.childPosition.x+","+route.laneY+"L"+route.childPosition.x+","+route.childPosition.y
         );
-        path.dataset.childId=child.id;
-        path.dataset.connectedTo=mother.id;
+        path.dataset.childId=route.child.id;
+        path.dataset.connectedTo=route.mother.id;
+        path.dataset.motherLane=String(route.laneY);
       });
     }
     function scheduleMotherConnectors(){

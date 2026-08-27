@@ -268,6 +268,22 @@ class ViewTests(TestCase):
             html=True,
         )
 
+        daughter = Person.objects.create(
+            full_name="Nguyễn Thị Con Gái",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=True,
+        )
+        response = self.client.get(
+            reverse("genealogy:person_profile", args=[daughter.pk])
+        )
+        self.assertNotContains(response, "Chọn làm thủy tổ")
+
+        response = self.client.post(
+            reverse("genealogy:set_root_person", args=[daughter.pk])
+        )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(ClanSettings.load().root_person, self.father)
+
     def test_member_can_export_tree_as_valid_png(self):
         settings = ClanSettings.load()
         settings.root_person = self.father
@@ -297,8 +313,84 @@ class ViewTests(TestCase):
         self.assertRedirects(response, reverse("genealogy:person_profile", args=[child.pk]))
         self.assertTrue(ParentChild.objects.filter(parent=self.father, child=child).exists())
 
+    def test_admin_cannot_add_children_for_daughter_or_son_in_law(self):
+        daughter = Person.objects.create(
+            full_name="Nguyễn Thị Con Gái",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=True,
+        )
+        son_in_law = Person.objects.create(
+            full_name="Trần Văn Con Rể",
+            gender=Person.Gender.MALE,
+            is_clan_member=False,
+        )
+        Marriage.objects.create(spouse_one=daughter, spouse_two=son_in_law)
+        self.login(phone="0987000000", pin="654321")
+
+        for person in (daughter, son_in_law):
+            profile_response = self.client.get(
+                reverse("genealogy:person_profile", args=[person.pk])
+            )
+            self.assertNotContains(
+                profile_response,
+                reverse("genealogy:add_child_for_person", args=[person.pk]),
+            )
+
+            add_response = self.client.post(
+                reverse("genealogy:add_child_for_person", args=[person.pk]),
+                {
+                    "full_name": f"Con của {person.full_name}",
+                    "birth_year": 2000,
+                    "gender": Person.Gender.MALE,
+                    "father": son_in_law.pk,
+                    "mother": daughter.pk,
+                },
+            )
+            self.assertEqual(add_response.status_code, 404)
+
+            link_response = self.client.get(
+                reverse("genealogy:link_existing_person", args=[person.pk])
+            )
+            relation_choices = dict(
+                link_response.context["form"].fields["relation_type"].choices
+            )
+            self.assertNotIn("child", relation_choices)
+
+        self.assertFalse(Person.objects.filter(full_name__startswith="Con của").exists())
+
+    def test_global_add_child_excludes_daughter_and_son_in_law_as_parents(self):
+        daughter = Person.objects.create(
+            full_name="Nguyễn Thị Con Gái",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=True,
+        )
+        son_in_law = Person.objects.create(
+            full_name="Trần Văn Con Rể",
+            gender=Person.Gender.MALE,
+            is_clan_member=False,
+        )
+        daughter_in_law = Person.objects.create(
+            full_name="Lê Thị Con Dâu",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.get(reverse("genealogy:add_child"))
+
+        father_queryset = response.context["form"].fields["father"].queryset
+        mother_queryset = response.context["form"].fields["mother"].queryset
+        self.assertIn(self.father, father_queryset)
+        self.assertNotIn(son_in_law, father_queryset)
+        self.assertIn(daughter_in_law, mother_queryset)
+        self.assertNotIn(daughter, mother_queryset)
+
     def test_add_child_only_lists_and_accepts_fathers_wives_as_mother(self):
-        wife = Person.objects.create(full_name="Trần Thị Vợ", gender=Person.Gender.FEMALE)
+        wife = Person.objects.create(
+            full_name="Trần Thị Vợ",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
         other_woman = Person.objects.create(full_name="Lê Thị Khác", gender=Person.Gender.FEMALE)
         Marriage.objects.create(spouse_one=wife, spouse_two=self.father)
         self.login(phone="0987000000", pin="654321")

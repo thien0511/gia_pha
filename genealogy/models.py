@@ -166,6 +166,22 @@ class Person(models.Model):
             return "?"
         return "".join(part[0] for part in parts[-2:]).upper()
 
+    @property
+    def is_daughter(self):
+        return self.is_clan_member and self.gender == self.Gender.FEMALE
+
+    @property
+    def is_son_in_law(self):
+        return not self.is_clan_member and self.gender == self.Gender.MALE
+
+    @property
+    def can_add_children(self):
+        return not (self.is_daughter or self.is_son_in_law)
+
+    @property
+    def can_be_root_person(self):
+        return self.is_clan_member and not self.is_daughter
+
     def soft_delete(self):
         self.deleted_at = timezone.now()
         self.save(update_fields=["deleted_at", "updated_at"])

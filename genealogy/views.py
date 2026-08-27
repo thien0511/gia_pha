@@ -193,6 +193,8 @@ def admin_family(request):
 @family_admin_required
 def add_child(request, person_id=None):
     focus_person = get_object_or_404(active_people(), pk=person_id) if person_id else None
+    if focus_person and not focus_person.can_add_children:
+        raise Http404
     form = AddChildForm(request.POST or None, focus_person=focus_person)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -209,7 +211,10 @@ def add_child(request, person_id=None):
         return redirect("genealogy:person_profile", person_id=child.pk)
 
     active_women = list(
-        active_people().filter(gender=Person.Gender.FEMALE).order_by("full_name")
+        active_people().filter(
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        ).order_by("full_name")
     )
     mother_choices = {
         "all": [
@@ -218,7 +223,10 @@ def add_child(request, person_id=None):
         ],
         "by_father": {},
     }
-    for father in active_people().filter(gender=Person.Gender.MALE):
+    for father in active_people().filter(
+        gender=Person.Gender.MALE,
+        is_clan_member=True,
+    ):
         mother_choices["by_father"][str(father.pk)] = [
             {"value": str(person.pk), "label": person.full_name}
             for person in AddChildForm._wives_of(father)
@@ -262,7 +270,7 @@ def create_person(request):
     if request.method == "POST" and form.is_valid():
         person = form.save()
         settings = ClanSettings.load()
-        if person.is_clan_member and not settings.root_person:
+        if person.can_be_root_person and not settings.root_person:
             settings.root_person = person
             settings.save(update_fields=["root_person"])
             messages.success(request, f"Đã thêm {person.full_name} và chọn làm thủy tổ đầu tiên.")
@@ -488,6 +496,8 @@ def set_root_person(request, person_id):
     if request.method != "POST":
         raise Http404
     person = get_object_or_404(active_people(), pk=person_id, is_clan_member=True)
+    if not person.can_be_root_person:
+        raise Http404
     settings = ClanSettings.load()
     settings.root_person = person
     settings.save(update_fields=["root_person"])

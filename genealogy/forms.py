@@ -41,6 +41,7 @@ class AddChildForm(forms.Form):
         return Person.objects.filter(
             deleted_at__isnull=True,
             gender=Person.Gender.FEMALE,
+            is_clan_member=False,
         ).filter(
             Q(marriages_as_one__spouse_two=father)
             | Q(marriages_as_two__spouse_one=father)
@@ -50,8 +51,14 @@ class AddChildForm(forms.Form):
         focus_person = kwargs.pop("focus_person", None)
         super().__init__(*args, **kwargs)
         active = Person.objects.filter(deleted_at__isnull=True).order_by("full_name")
-        self.fields["father"].queryset = active.filter(gender=Person.Gender.MALE)
-        self.fields["mother"].queryset = active.filter(gender=Person.Gender.FEMALE)
+        self.fields["father"].queryset = active.filter(
+            gender=Person.Gender.MALE,
+            is_clan_member=True,
+        )
+        self.fields["mother"].queryset = active.filter(
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
 
         selected_father = None
         if self.is_bound:
@@ -264,6 +271,12 @@ class LinkExistingPersonForm(forms.Form):
     def __init__(self, *args, **kwargs):
         self.focus_person = kwargs.pop("focus_person")
         super().__init__(*args, **kwargs)
+        if not self.focus_person.can_add_children:
+            self.fields["relation_type"].choices = tuple(
+                choice
+                for choice in self.RelationType.choices
+                if choice[0] != self.RelationType.CHILD
+            )
         self.fields["related_person"].queryset = Person.objects.filter(
             deleted_at__isnull=True
         ).exclude(pk=self.focus_person.pk).order_by("full_name", "birth_year")
@@ -290,6 +303,12 @@ class LinkExistingPersonForm(forms.Form):
                 if relation == self.RelationType.PARENT
                 else (self.focus_person, related_person)
             )
+            if not parent.can_add_children:
+                self.add_error(
+                    "related_person",
+                    f"Trước mắt không thể thêm con cho {parent.full_name}.",
+                )
+                return cleaned
             if ParentChild.objects.filter(parent=parent, child=child).exists():
                 self.add_error(None, f"Quan hệ cha/mẹ-con giữa {parent.full_name} và {child.full_name} đã tồn tại.")
                 return cleaned

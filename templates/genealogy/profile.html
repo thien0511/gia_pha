@@ -8,7 +8,7 @@
   </header>
   <div class="button-row">
     <a class="primary-button" href="{% url 'genealogy:tree' %}?focus={{ person.pk }}"><svg aria-hidden="true"><use href="#icon-tree"></use></svg><span>Xem trên cây</span></a>
-    {% if user.is_family_admin %}<a class="secondary-button" href="{% url 'genealogy:add_child_for_person' person.pk %}"><svg aria-hidden="true"><use href="#icon-plus"></use></svg><span>Thêm con</span></a><a class="secondary-button" href="{% url 'genealogy:add_relative' person.pk %}"><svg aria-hidden="true"><use href="#icon-user"></use></svg><span>Thêm người thân</span></a><a class="secondary-button" href="{% url 'genealogy:link_existing_person' person.pk %}"><svg aria-hidden="true"><use href="#icon-user"></use></svg><span>Liên kết người đã có</span></a><a class="secondary-button" href="{% url 'genealogy:edit_person' person.pk %}"><span>Chỉnh sửa</span></a>{% endif %}
+    {% if user.is_family_admin %}{% if person.can_add_children %}<a class="secondary-button" href="{% url 'genealogy:add_child_for_person' person.pk %}"><svg aria-hidden="true"><use href="#icon-plus"></use></svg><span>Thêm con</span></a>{% endif %}<a class="secondary-button" href="{% url 'genealogy:add_relative' person.pk %}"><svg aria-hidden="true"><use href="#icon-user"></use></svg><span>Thêm người thân</span></a><a class="secondary-button" href="{% url 'genealogy:link_existing_person' person.pk %}"><svg aria-hidden="true"><use href="#icon-user"></use></svg><span>Liên kết người đã có</span></a><a class="secondary-button" href="{% url 'genealogy:edit_person' person.pk %}"><span>Chỉnh sửa</span></a>{% endif %}
   </div>
   <div class="info-grid">
     <section class="info-panel"><h2>Thông tin</h2><dl><div><dt>Quê quán</dt><dd>{{ person.hometown|default:"Chưa có dữ liệu" }}</dd></div><div><dt>Nơi ở</dt><dd>{{ person.residence|default:"Chưa có dữ liệu" }}</dd></div><div><dt>Ngày giỗ</dt><dd>{% if person.memorial_day %}{{ person.memorial_day }}/{{ person.memorial_month }} {{ person.get_memorial_calendar_display|lower }}{% else %}Không có{% endif %}</dd></div></dl></section>
@@ -16,7 +16,7 @@
   </div>
   {% if user.is_family_admin %}
     <div class="admin-profile-actions">
-      {% if person.is_clan_member %}
+      {% if person.can_be_root_person %}
         <form method="post" action="{% url 'genealogy:set_root_person' person.pk %}">
           {% csrf_token %}
           <button class="secondary-button" type="submit"{% if is_root_person %} disabled aria-disabled="true" title="Người này đang là thủy tổ"{% endif %}>Chọn làm thủy tổ</button>

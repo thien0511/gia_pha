@@ -213,7 +213,7 @@ class AddRelativeForm(forms.Form):
     birth_year = forms.IntegerField(label="Năm sinh", min_value=1800, max_value=2200, required=False)
     gender = forms.ChoiceField(label="Giới tính", choices=Person.Gender.choices)
     wife_order = forms.IntegerField(
-        label="Thứ bậc người vợ",
+        label="Nếu là vợ: đây là vợ thứ mấy?",
         min_value=1,
         initial=1,
         required=False,
@@ -304,7 +304,7 @@ class LinkExistingPersonForm(forms.Form):
         empty_label="Chọn một người",
     )
     wife_order = forms.IntegerField(
-        label="Thứ bậc người vợ",
+        label="Nếu là vợ: đây là vợ thứ mấy?",
         min_value=1,
         initial=1,
         required=False,
@@ -435,3 +435,15 @@ class LinkExistingPersonForm(forms.Form):
             for parent_id in parent_ids:
                 ParentChild.objects.create(parent_id=parent_id, child=related_person)
         return related_person
+
+
+class MarriageWifeOrderForm(forms.ModelForm):
+    wife_order = forms.IntegerField(
+        label="Thứ bậc người vợ",
+        min_value=1,
+        help_text="Nhập 1 cho Vợ cả, 2 cho Vợ 2, 3 cho Vợ 3, ...",
+    )
+
+    class Meta:
+        model = Marriage
+        fields = ("wife_order",)

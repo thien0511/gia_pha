@@ -1,0 +1,25 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Chỉnh thứ bậc người vợ{% endblock %}
+{% block bar_title %}Chỉnh thứ bậc người vợ{% endblock %}
+{% block content %}
+  <header class="page-heading">
+    <p class="eyebrow">Quan hệ vợ chồng</p>
+    <h1>Chỉnh thứ bậc của {{ wife.full_name }}</h1>
+    <p class="secondary-text">Người chồng: {{ husband.full_name }}</p>
+  </header>
+  <div class="message message-info">Nhập <strong>1</strong> cho Vợ cả, <strong>2</strong> cho Vợ 2, <strong>3</strong> cho Vợ 3, ...</div>
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="field-group wife-order-field">
+      <label for="{{ form.wife_order.id_for_label }}">{{ form.wife_order.label }}</label>
+      {{ form.wife_order }}
+      <span class="secondary-text">{{ form.wife_order.help_text }}</span>
+      {% for error in form.wife_order.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+    </div>
+    <div class="button-row">
+      <button class="primary-button" type="submit">Lưu thứ bậc</button>
+      <a class="secondary-button" href="{% url 'genealogy:person_profile' person.pk %}">Hủy</a>
+    </div>
+  </form>
+{% endblock %}

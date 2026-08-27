@@ -232,6 +232,55 @@ class ViewTests(TestCase):
             2,
         )
 
+    def test_admin_can_edit_wife_order_from_profile(self):
+        first_wife = Person.objects.create(
+            full_name="Trần Thị Cả",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        second_wife = Person.objects.create(
+            full_name="Lê Thị Hai",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        Marriage.objects.create(
+            spouse_one=self.father,
+            spouse_two=first_wife,
+            wife_order=1,
+        )
+        second_marriage = Marriage.objects.create(
+            spouse_one=second_wife,
+            spouse_two=self.father,
+            wife_order=2,
+        )
+        edit_url = reverse(
+            "genealogy:edit_wife_order",
+            args=[self.father.pk, second_marriage.pk],
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        profile_response = self.client.get(
+            reverse("genealogy:person_profile", args=[self.father.pk])
+        )
+        self.assertContains(profile_response, "Vợ 2: Lê Thị Hai")
+        self.assertContains(profile_response, edit_url)
+        self.assertContains(profile_response, "Chỉnh thứ bậc")
+
+        response = self.client.post(edit_url, {"wife_order": 3})
+
+        self.assertRedirects(
+            response,
+            reverse("genealogy:person_profile", args=[self.father.pk]),
+        )
+        second_marriage.refresh_from_db()
+        self.assertEqual(second_marriage.wife_order, 3)
+
+        duplicate_response = self.client.post(edit_url, {"wife_order": 1})
+        self.assertEqual(duplicate_response.status_code, 200)
+        self.assertContains(duplicate_response, "đã có vợ ở thứ bậc này")
+        second_marriage.refresh_from_db()
+        self.assertEqual(second_marriage.wife_order, 3)
+
     def test_admin_can_link_existing_parent_and_sibling(self):
         parent = Person.objects.create(full_name="Nguyễn Văn Ông", gender=Person.Gender.MALE)
         sibling = Person.objects.create(full_name="Nguyễn Văn Em", gender=Person.Gender.MALE)

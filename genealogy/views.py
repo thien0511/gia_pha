@@ -9,6 +9,7 @@ from django.contrib.auth import authenticate, login, logout, update_session_auth
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db import DatabaseError
+from django.db.models import Q
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.http import Http404, HttpResponse
@@ -24,6 +25,7 @@ from .forms import (
     BackupUploadForm,
     LinkExistingPersonForm,
     LoginForm,
+    MarriageWifeOrderForm,
     PersonForm,
     ResetPinForm,
 )
@@ -492,6 +494,39 @@ def link_existing_person(request, person_id):
         request,
         "genealogy/link_existing_person.html",
         {"form": form, "person": focus_person},
+    )
+
+
+@family_admin_required
+def edit_wife_order(request, person_id, marriage_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    marriage = get_object_or_404(
+        Marriage.objects.select_related("spouse_one", "spouse_two"),
+        Q(spouse_one=person) | Q(spouse_two=person),
+        pk=marriage_id,
+    )
+    wife = marriage.wife
+    husband = marriage.husband
+    if wife is None or husband is None:
+        raise Http404
+    form = MarriageWifeOrderForm(request.POST or None, instance=marriage)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(
+            request,
+            f"Đã cập nhật {wife.full_name} thành {marriage.wife_order_label.lower()} của {husband.full_name}.",
+        )
+        return redirect("genealogy:person_profile", person_id=person.pk)
+    return render(
+        request,
+        "genealogy/edit_wife_order.html",
+        {
+            "form": form,
+            "person": person,
+            "wife": wife,
+            "husband": husband,
+            "marriage": marriage,
+        },
     )
 
 

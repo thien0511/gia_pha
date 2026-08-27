@@ -36,6 +36,8 @@ def relationships_for(person):
     spouses = []
     for marriage, spouse in spouse_relations:
         wife = marriage.wife
+        spouse.marriage_id = marriage.pk
+        spouse.can_edit_wife_order = wife is not None
         if wife is not None:
             if wife.pk == person.pk:
                 person.wife_rank_label = marriage.wife_order_label

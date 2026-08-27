@@ -6,7 +6,10 @@
 {% block content %}
   <header class="page-heading"><p class="eyebrow">Nhánh thủy tổ {% if clan_settings.root_person %}{{ clan_settings.root_person.full_name }}{% endif %}</p><h1>Cây gia phả</h1>{% if focus %}<p id="treeFocusLabel" class="secondary-text" aria-live="polite">Đang xem quanh <span id="treeFocusName">{{ focus.full_name }}</span></p>{% endif %}</header>
   {% if focus %}
-    <div class="button-row tree-export-actions"><a class="secondary-button" href="{% url 'genealogy:export_tree_png' %}">Tải ảnh toàn cây</a>{% if focus != clan_settings.root_person %}<a class="secondary-button" href="{% url 'genealogy:export_tree_png' %}?focus={{ focus.pk }}">Tải ảnh nhánh này</a>{% endif %}</div>
+    <div class="button-row tree-export-actions">
+      <a class="secondary-button" href="{% url 'genealogy:export_tree_png' %}">Tải ảnh toàn cây</a>
+      <a id="treeBranchExportLink" class="secondary-button" data-export-url="{% url 'genealogy:export_tree_png' %}" href="{% url 'genealogy:export_tree_png' %}?focus={{ focus.pk }}"{% if focus == clan_settings.root_person %} hidden{% endif %}>Tải ảnh nhánh này</a>
+    </div>
     <div class="tree-toolbar" aria-label="Điều khiển cây gia phả">
       <button class="secondary-button" type="button" data-tree-zoom="out" aria-label="Thu nhỏ cây">− <span>Thu nhỏ</span></button>
       <button class="secondary-button" type="button" data-tree-zoom="reset"><span>Về giữa</span></button>
@@ -16,7 +19,7 @@
       <h2 id="familyChartHeading">Toàn bộ cây</h2>
       <p class="secondary-text">Chạm một lần để đưa người đó về giữa. Chạm lại để mở hồ sơ.</p>
       {% if has_adoptive_relationships %}<p class="tree-legend"><span class="relationship-badge">Con nuôi</span><span class="adoptive-line-sample" aria-hidden="true"></span> Đường nét đứt biểu thị quan hệ nhận nuôi.</p>{% endif %}
-      <div id="FamilyChart" class="f3 family-chart-canvas" data-focus-id="{{ focus.pk }}" data-profile-url="{% url 'genealogy:person_profile' focus.pk %}"></div>
+      <div id="FamilyChart" class="f3 family-chart-canvas" data-focus-id="{{ focus.pk }}" data-root-id="{% if clan_settings.root_person %}{{ clan_settings.root_person.pk }}{% endif %}" data-profile-url="{% url 'genealogy:person_profile' focus.pk %}"></div>
       <p id="familyChartStatus" class="tree-help" aria-live="polite">Đang tải cây tương tác…</p>
     </section>
     <h2 class="nearby-heading">Quan hệ gần</h2>
@@ -35,5 +38,5 @@
   {{ chart_data|json_script:"familyChartData" }}
   <script src="{% static 'vendor/family-chart/d3.min.js' %}"></script>
   <script src="{% static 'vendor/family-chart/family-chart.min.js' %}"></script>
-  <script src="{% static 'js/family-tree.js' %}?v=10"></script>
+  <script src="{% static 'js/family-tree.js' %}?v=11"></script>
 {% endblock %}

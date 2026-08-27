@@ -4,6 +4,7 @@
   var dataElement=document.getElementById("familyChartData");
   var status=document.getElementById("familyChartStatus");
   var focusName=document.getElementById("treeFocusName");
+  var branchExportLink=document.getElementById("treeBranchExportLink");
   var nearbySection=document.getElementById("nearbyRelationships");
   var nearbyInner=document.getElementById("focusTreeInner");
   if(!container||!dataElement||!window.f3){if(status){status.textContent="Không tải được cây tương tác. Quan hệ gần vẫn dùng được bên dưới.";}return;}
@@ -220,6 +221,11 @@
       }
       nearbySection.setAttribute("aria-label","Quan hệ quanh "+person.data["full name"]);
     }
+    function updateBranchExportLink(id){
+      if(!branchExportLink){return;}
+      branchExportLink.href=branchExportLink.dataset.exportUrl+"?focus="+encodeURIComponent(id);
+      branchExportLink.hidden=Boolean(container.dataset.rootId&&id===container.dataset.rootId);
+    }
     var chart=window.f3.createChart("#FamilyChart",data)
       .setTransitionTime(350)
       .setCardXSpacing(CARD_X_SPACING)
@@ -247,6 +253,7 @@
       chart.updateTree({initial:false});
       window.history.replaceState(null,"","?focus="+encodeURIComponent(id));
       if(focusName){focusName.textContent=fullName;}
+      updateBranchExportLink(id);
       renderNearbyRelationships(id);
       status.textContent="Đang chọn "+fullName+". Chạm lại để mở hồ sơ.";
     }

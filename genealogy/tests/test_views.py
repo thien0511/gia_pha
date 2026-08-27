@@ -50,6 +50,13 @@ class ViewTests(TestCase):
         tree_response = self.client.get(reverse("genealogy:tree"))
         self.assertEqual(tree_response.context["focus"], root)
         self.assertContains(tree_response, f'data-focus-id="{root.pk}"')
+        self.assertContains(tree_response, f'data-root-id="{root.pk}"')
+        self.assertContains(
+            tree_response,
+            f'id="treeBranchExportLink" class="secondary-button" '
+            f'data-export-url="{reverse("genealogy:export_tree_png")}" '
+            f'href="{reverse("genealogy:export_tree_png")}?focus={root.pk}" hidden',
+        )
         self.assertContains(
             tree_response,
             '<p id="treeFocusLabel" class="secondary-text" aria-live="polite">'
@@ -69,6 +76,11 @@ class ViewTests(TestCase):
             {"focus": self.father.pk},
         )
         self.assertEqual(focused_response.context["focus"], self.father)
+        self.assertContains(
+            focused_response,
+            f'href="{reverse("genealogy:export_tree_png")}?focus={self.father.pk}">'
+            "Tải ảnh nhánh này</a>",
+        )
 
     def test_login_next_parameter_cannot_redirect_outside_application(self):
         response = self.client.post(

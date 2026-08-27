@@ -7,11 +7,12 @@
     <h1>Liên kết người đã có</h1>
     <p class="secondary-text">Chọn một hồ sơ đang có trong gia phả và xác định quan hệ với {{ person.full_name }}.</p>
   </header>
+  <div class="message message-info"><strong>Khi liên kết vợ:</strong> chọn quan hệ “Vợ hoặc chồng”, chọn hồ sơ người vợ, rồi nhập số 1 cho Vợ cả, số 2 cho Vợ 2, ...</div>
   <form method="post" class="form-stack">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}
-      <div class="field-group">
+      <div class="field-group{% if field.name == 'wife_order' %} wife-order-field{% endif %}">
         <label for="{{ field.id_for_label }}">{{ field.label }}</label>
         {{ field }}
         {% if field.help_text %}<span class="secondary-text">{{ field.help_text }}</span>{% endif %}

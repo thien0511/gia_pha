@@ -1,3 +1,5 @@
+from django.db.models import Q
+
 from genealogy.models import Marriage, ParentChild, Person
 
 
@@ -23,8 +25,48 @@ def relationships_for(person):
         active_people().filter(parent_links__parent=person).distinct().order_by("birth_year", "full_name")
     )
     marriages = Marriage.objects.filter(spouse_one=person) | Marriage.objects.filter(spouse_two=person)
-    spouses = [marriage.other_spouse(person) for marriage in marriages.select_related("spouse_one", "spouse_two")]
-    spouses = [spouse for spouse in spouses if spouse.deleted_at is None]
+    spouse_relations = [
+        (marriage, marriage.other_spouse(person))
+        for marriage in marriages.select_related("spouse_one", "spouse_two")
+    ]
+    spouse_relations = [
+        relation for relation in spouse_relations if relation[1].deleted_at is None
+    ]
+    spouse_relations.sort(
+        key=lambda relation: (relation[0].wife_order, _birth_order(relation[1]))
+    )
+    wife_count_by_husband = {}
+    for marriage, _ in spouse_relations:
+        husband = marriage.husband
+        if husband is None or husband.pk in wife_count_by_husband:
+            continue
+        husband_marriages = (
+            Marriage.objects.filter(Q(spouse_one=husband) | Q(spouse_two=husband))
+            .select_related("spouse_one", "spouse_two")
+        )
+        wife_count_by_husband[husband.pk] = sum(
+            1
+            for husband_marriage in husband_marriages
+            if husband_marriage.wife is not None
+            and husband_marriage.wife.deleted_at is None
+        )
+    spouses = []
+    for marriage, spouse in spouse_relations:
+        wife = marriage.wife
+        spouse.marriage_id = marriage.pk
+        spouse.can_edit_wife_order = wife is not None
+        husband = marriage.husband
+        show_wife_rank = (
+            wife is not None
+            and husband is not None
+            and wife_count_by_husband.get(husband.pk, 0) > 1
+        )
+        if show_wife_rank:
+            if wife.pk == person.pk:
+                person.wife_rank_label = marriage.wife_order_label
+            if wife.pk == spouse.pk:
+                spouse.wife_rank_label = marriage.wife_order_label
+        spouses.append(spouse)
     return {"parents": parents, "children": children, "spouses": spouses}
 
 
@@ -62,7 +104,7 @@ def family_chart_data(root):
     )
     marriage_links = list(
         Marriage.objects.filter(spouse_one_id__in=people, spouse_two_id__in=people).values_list(
-            "spouse_one_id", "spouse_two_id"
+            "spouse_one_id", "spouse_two_id", "wife_order"
         )
     )
     all_children = {}
@@ -85,9 +127,19 @@ def family_chart_data(root):
                 queue.append(child_id)
 
     spouses_by_person = {}
-    for first_id, second_id in marriage_links:
+    spouse_orders = {}
+    for first_id, second_id, wife_order in marriage_links:
         spouses_by_person.setdefault(first_id, []).append(second_id)
         spouses_by_person.setdefault(second_id, []).append(first_id)
+        spouse_orders[(first_id, second_id)] = wife_order
+        spouse_orders[(second_id, first_id)] = wife_order
+    for person_id, spouse_ids in spouses_by_person.items():
+        spouse_ids.sort(
+            key=lambda spouse_id: (
+                spouse_orders[(person_id, spouse_id)],
+                _birth_order(people[spouse_id]),
+            )
+        )
     included_order = []
     included_ids = set()
     for person_id in descendant_order:
@@ -110,6 +162,31 @@ def family_chart_data(root):
         child_ids.sort(key=lambda child_id: _birth_order(people_by_string_id[child_id]))
 
     data = []
+    wife_labels = {}
+    wife_orders = {}
+    wife_count_by_husband = {}
+    for first_id, second_id, _ in marriage_links:
+        first = people[first_id]
+        second = people[second_id]
+        if first.gender == Person.Gender.MALE and second.gender == Person.Gender.FEMALE:
+            husband_id = first_id
+        elif second.gender == Person.Gender.MALE and first.gender == Person.Gender.FEMALE:
+            husband_id = second_id
+        else:
+            continue
+        wife_count_by_husband[husband_id] = wife_count_by_husband.get(husband_id, 0) + 1
+    for first_id, second_id, wife_order in marriage_links:
+        first = people[first_id]
+        second = people[second_id]
+        if first.gender == Person.Gender.MALE and second.gender == Person.Gender.FEMALE:
+            husband_id, wife_id = first_id, second_id
+        elif second.gender == Person.Gender.MALE and first.gender == Person.Gender.FEMALE:
+            husband_id, wife_id = second_id, first_id
+        else:
+            continue
+        if husband_id in descendant_ids and wife_count_by_husband.get(husband_id, 0) > 1:
+            wife_labels[wife_id] = "Vợ cả" if wife_order == 1 else f"Vợ {wife_order}"
+            wife_orders[wife_id] = wife_order
     for person_id in included_order:
         person = people[person_id]
         gender = "F" if person.gender == Person.Gender.FEMALE else "M"
@@ -121,6 +198,8 @@ def family_chart_data(root):
                     "full name": person.full_name,
                     "birthday": person.lifespan,
                     "birth year": person.birth_year,
+                    "wife order": wife_orders.get(person_id),
+                    "wife label": wife_labels.get(person_id, ""),
                 },
                 "rels": {
                     "parents": parents_by_child.get(person.pk, []),

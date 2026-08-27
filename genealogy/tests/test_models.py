@@ -45,9 +45,49 @@ class RelationshipValidationTests(TestCase):
         self.assertNotIn(str(spouse_parent.pk), ids)
         child_row = next(row for row in chart if row["id"] == str(self.child.pk))
         self.assertIn(str(spouse.pk), child_row["rels"]["spouses"])
+        spouse_row = next(row for row in chart if row["id"] == str(spouse.pk))
+        self.assertEqual(spouse_row["data"]["wife label"], "")
+
+    def test_rejects_duplicate_wife_order_for_same_husband(self):
+        husband = Person.objects.create(full_name="Nguyễn Văn Chồng", gender=Person.Gender.MALE)
+        first_wife = Person.objects.create(full_name="Trần Thị Cả", gender=Person.Gender.FEMALE)
+        second_wife = Person.objects.create(full_name="Lê Thị Hai", gender=Person.Gender.FEMALE)
+        Marriage.objects.create(
+            spouse_one=husband,
+            spouse_two=first_wife,
+            wife_order=1,
+        )
+
+        with self.assertRaises(ValidationError):
+            Marriage.objects.create(
+                spouse_one=second_wife,
+                spouse_two=husband,
+                wife_order=1,
+            )
 
 
 class FamilyChartCapacityTests(TestCase):
+    def test_wives_are_serialized_from_first_to_last(self):
+        husband = Person.objects.create(full_name="Nguyễn Văn Chồng", gender=Person.Gender.MALE)
+        first_wife = Person.objects.create(full_name="Vợ Cả", gender=Person.Gender.FEMALE, is_clan_member=False)
+        second_wife = Person.objects.create(full_name="Vợ Hai", gender=Person.Gender.FEMALE, is_clan_member=False)
+        third_wife = Person.objects.create(full_name="Vợ Ba", gender=Person.Gender.FEMALE, is_clan_member=False)
+        Marriage.objects.create(spouse_one=husband, spouse_two=third_wife, wife_order=3)
+        Marriage.objects.create(spouse_one=first_wife, spouse_two=husband, wife_order=1)
+        Marriage.objects.create(spouse_one=husband, spouse_two=second_wife, wife_order=2)
+
+        chart = family_chart_data(husband)
+
+        husband_row = next(row for row in chart if row["id"] == str(husband.pk))
+        self.assertEqual(
+            husband_row["rels"]["spouses"],
+            [str(first_wife.pk), str(second_wife.pk), str(third_wife.pk)],
+        )
+        wife_labels = {row["id"]: row["data"]["wife label"] for row in chart}
+        self.assertEqual(wife_labels[str(first_wife.pk)], "Vợ cả")
+        self.assertEqual(wife_labels[str(second_wife.pk)], "Vợ 2")
+        self.assertEqual(wife_labels[str(third_wife.pk)], "Vợ 3")
+
     def test_children_are_serialized_by_birth_year_with_unknown_year_last(self):
         root = Person.objects.create(full_name="Thủy tổ", birth_year=1940)
         younger = Person.objects.create(full_name="Người con út", birth_year=1980)

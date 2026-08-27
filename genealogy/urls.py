@@ -33,6 +33,11 @@ urlpatterns = [
         views.link_existing_person,
         name="link_existing_person",
     ),
+    path(
+        "admin-family/<uuid:person_id>/marriages/<int:marriage_id>/wife-order/",
+        views.edit_wife_order,
+        name="edit_wife_order",
+    ),
     path("admin-family/<uuid:person_id>/set-root/", views.set_root_person, name="set_root_person"),
     path("tree/export.png", views.export_tree_png, name="export_tree_png"),
     path("qa/responsive/", views.responsive_qa, name="responsive_qa"),

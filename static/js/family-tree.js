@@ -21,6 +21,68 @@
     }
     var peopleById={};
     data.forEach(function(person){peopleById[person.id]=person;});
+    var connectorTimer=null;
+    function cardPosition(node){
+      var transform=node.style.transform||"";
+      var match=transform.match(/translate\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px\s*\)/);
+      return match?{x:Number(match[1]),y:Number(match[2])}:null;
+    }
+    function pathEndpoints(path){
+      var value=path.getAttribute("d")||"";
+      var start=value.match(/^M\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)/);
+      var end=value.match(/(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/);
+      return start&&end?{
+        start:{x:Number(start[1]),y:Number(start[2])},
+        end:{x:Number(end[1]),y:Number(end[2])}
+      }:null;
+    }
+    function isSamePoint(first,second){
+      return Math.abs(first.x-second.x)<0.5&&Math.abs(first.y-second.y)<0.5;
+    }
+    function routeChildLinksToMothers(){
+      var cardPositions={};
+      window.d3.select(container).selectAll(".card_cont").each(function(datum){
+        var position=cardPosition(this);
+        if(position){cardPositions[datum.data.id]=position;}
+      });
+      var paths=Array.from(container.querySelectorAll(".links_view path.link"));
+      paths.forEach(function(path){
+        delete path.dataset.childId;
+        delete path.dataset.connectedTo;
+      });
+      data.forEach(function(child){
+        var mother=(child.rels.parents||[]).map(function(id){return peopleById[id];}).find(function(parent){
+          return parent&&parent.data.gender==="F";
+        });
+        var childPosition=cardPositions[child.id];
+        var motherPosition=mother&&cardPositions[mother.id];
+        if(!childPosition||!motherPosition){return;}
+        var path=paths.find(function(candidate){
+          var endpoints=pathEndpoints(candidate);
+          if(!endpoints){return false;}
+          var childAtStart=isSamePoint(endpoints.start,childPosition);
+          var childAtEnd=isSamePoint(endpoints.end,childPosition);
+          var other=childAtStart?endpoints.end:(childAtEnd?endpoints.start:null);
+          return other&&Math.abs(other.y-motherPosition.y)<0.5&&Math.abs(other.y-childPosition.y)>0.5;
+        });
+        if(!path){return;}
+        var endpoints=pathEndpoints(path);
+        var childAtStart=isSamePoint(endpoints.start,childPosition);
+        var middleY=(childPosition.y+motherPosition.y)/2;
+        path.setAttribute("d",childAtStart
+          ?"M"+childPosition.x+","+childPosition.y+"L"+childPosition.x+","+middleY+"L"+motherPosition.x+","+middleY+"L"+motherPosition.x+","+motherPosition.y
+          :"M"+motherPosition.x+","+motherPosition.y+"L"+motherPosition.x+","+middleY+"L"+childPosition.x+","+middleY+"L"+childPosition.x+","+childPosition.y
+        );
+        path.dataset.childId=child.id;
+        path.dataset.connectedTo=mother.id;
+      });
+    }
+    function scheduleMotherConnectors(){
+      window.clearTimeout(connectorTimer);
+      // family-chart trì hoãn hoạt ảnh theo độ sâu; đợi toàn bộ chuyển động
+      // kết thúc để thư viện không ghi đè lại đường nối đã điều chỉnh.
+      connectorTimer=window.setTimeout(routeChildLinksToMothers,1400);
+    }
     function initialsFor(fullName){
       var parts=fullName.trim().split(/\s+/).filter(Boolean);
       return parts.slice(-2).map(function(part){return part.charAt(0);}).join("").toUpperCase()||"?";
@@ -108,6 +170,7 @@
         var node=this;
         node.setAttribute("role","button");
         node.setAttribute("tabindex","0");
+        node.dataset.personId=datum.data.id;
         node.setAttribute("aria-label",datum.data.data["full name"]+". "+datum.data.data.birthday+". Nhấn Enter để chọn hoặc mở hồ sơ.");
         if(node.dataset.keyboardReady){return;}
         node.dataset.keyboardReady="true";
@@ -117,6 +180,7 @@
           activateCard(event,window.d3.select(node).datum());
         });
       });
+      scheduleMotherConnectors();
     });
     chart.updateMainId(selectedId);
     chart.updateTree({initial:true});

@@ -15,7 +15,8 @@ from openpyxl import Workbook, load_workbook
 from genealogy.models import Account, ClanSettings, Marriage, ParentChild, Person
 
 
-SCHEMA_VERSION = "1"
+SCHEMA_VERSION = "2"
+SUPPORTED_SCHEMA_VERSIONS = {"1", SCHEMA_VERSION}
 WORKBOOK_NAME = "gia_pha.xlsx"
 REQUIRED_SHEETS = {"Metadata", "People", "ParentChild", "Marriages", "Accounts", "Photos"}
 PERSON_FIELDS = [
@@ -83,11 +84,13 @@ def create_backup_bytes():
         parent_sheet.append([str(link.parent_id), str(link.child_id)])
 
     marriage_sheet = workbook.create_sheet("Marriages")
-    marriage_sheet.append(["spouse_one_id", "spouse_two_id", "start_year", "end_year"])
+    marriage_sheet.append(
+        ["spouse_one_id", "spouse_two_id", "start_year", "end_year", "wife_order"]
+    )
     for marriage in Marriage.objects.all():
         marriage_sheet.append([
             str(marriage.spouse_one_id), str(marriage.spouse_two_id),
-            marriage.start_year, marriage.end_year,
+            marriage.start_year, marriage.end_year, marriage.wife_order,
         ])
 
     account_sheet = workbook.create_sheet("Accounts")
@@ -130,7 +133,8 @@ def inspect_backup(data):
             if missing:
                 raise BackupError("Gói backup thiếu sheet: " + ", ".join(sorted(missing)))
             metadata = {row[0]: row[1] for row in workbook["Metadata"].iter_rows(min_row=2, values_only=True) if row[0]}
-            if str(metadata.get("schema_version")) != SCHEMA_VERSION:
+            backup_schema_version = str(metadata.get("schema_version"))
+            if backup_schema_version not in SUPPORTED_SCHEMA_VERSIONS:
                 raise BackupError("Phiên bản backup chưa được hỗ trợ.")
             counts = {name: len(_sheet_rows(workbook[name])) for name in REQUIRED_SHEETS if name != "Metadata"}
             if counts["People"] > 200 or counts["Accounts"] > 10 or counts["Photos"] > 200:
@@ -149,7 +153,7 @@ def inspect_backup(data):
                     raise BackupError("Thông tin ảnh trong gói backup không hợp lệ.")
                 photo_people.add(person_id)
             return {
-                "schema_version": SCHEMA_VERSION,
+                "schema_version": backup_schema_version,
                 "clan_name": metadata.get("clan_name") or "Gia phả dòng họ",
                 "exported_at": metadata.get("exported_at") or "",
                 "counts": counts,
@@ -192,16 +196,65 @@ def _validate_relationship_rows(people_rows, parent_rows, marriage_rows, account
         visit(person_id)
 
     seen_marriages = set()
+    genders = {str(row.get("id")): row.get("gender") for row in people_rows}
+    used_wife_orders = {}
     for row in marriage_rows:
         first, second = str(row.get("spouse_one_id")), str(row.get("spouse_two_id"))
         pair = frozenset((first, second))
         if first not in known or second not in known or first == second or pair in seen_marriages:
             raise BackupError("Quan hệ vợ/chồng trong gói backup không hợp lệ hoặc bị trùng.")
         seen_marriages.add(pair)
+        if {genders[first], genders[second]} == {Person.Gender.MALE, Person.Gender.FEMALE}:
+            husband_id = first if genders[first] == Person.Gender.MALE else second
+            raw_order = row.get("wife_order")
+            if raw_order in (None, ""):
+                continue
+            try:
+                wife_order = int(raw_order)
+            except (TypeError, ValueError) as exc:
+                raise BackupError("Thứ bậc người vợ trong gói backup không hợp lệ.") from exc
+            if wife_order < 1 or wife_order in used_wife_orders.setdefault(husband_id, set()):
+                raise BackupError("Thứ bậc người vợ trong gói backup bị trùng hoặc không hợp lệ.")
+            used_wife_orders[husband_id].add(wife_order)
 
     linked_people = [str(row.get("linked_person_id")) for row in account_rows if row.get("linked_person_id")]
     if any(person_id not in known for person_id in linked_people) or len(linked_people) != len(set(linked_people)):
         raise BackupError("Liên kết tài khoản và thành viên không hợp lệ.")
+
+
+def _wife_orders_for_restore(people_rows, marriage_rows):
+    genders = {str(row.get("id")): row.get("gender") for row in people_rows}
+    used_orders = {}
+    for row in marriage_rows:
+        first = str(row.get("spouse_one_id"))
+        second = str(row.get("spouse_two_id"))
+        raw_order = row.get("wife_order")
+        if (
+            raw_order not in (None, "")
+            and {genders[first], genders[second]}
+            == {Person.Gender.MALE, Person.Gender.FEMALE}
+        ):
+            husband_id = first if genders[first] == Person.Gender.MALE else second
+            used_orders.setdefault(husband_id, set()).add(int(raw_order))
+    result = []
+    for row in marriage_rows:
+        first = str(row.get("spouse_one_id"))
+        second = str(row.get("spouse_two_id"))
+        raw_order = row.get("wife_order")
+        if {genders[first], genders[second]} != {Person.Gender.MALE, Person.Gender.FEMALE}:
+            result.append(int(raw_order or 1))
+            continue
+        husband_id = first if genders[first] == Person.Gender.MALE else second
+        used = used_orders.setdefault(husband_id, set())
+        if raw_order not in (None, ""):
+            wife_order = int(raw_order)
+        else:
+            wife_order = 1
+            while wife_order in used:
+                wife_order += 1
+        used.add(wife_order)
+        result.append(wife_order)
+    return result
 
 
 def restore_backup(data, operator):
@@ -217,6 +270,7 @@ def restore_backup(data, operator):
         photo_payloads = [(row, archive.read(row["archive_path"])) for row in photo_rows]
 
     _validate_relationship_rows(people_rows, parent_rows, marriage_rows, account_rows)
+    wife_orders = _wife_orders_for_restore(people_rows, marriage_rows)
     known_person_ids = {str(row.get("id")) for row in people_rows}
     if any(str(row.get("person_id")) not in known_person_ids for row in photo_rows):
         raise BackupError("Danh sách ảnh tham chiếu thành viên không tồn tại.")
@@ -260,7 +314,8 @@ def restore_backup(data, operator):
                     spouse_two=people_by_id[str(row["spouse_two_id"])],
                     start_year=row.get("start_year") or None,
                     end_year=row.get("end_year") or None,
-                ) for row in marriage_rows
+                    wife_order=wife_orders[index],
+                ) for index, row in enumerate(marriage_rows)
             ])
 
             restored_operator = Account.objects.get(pk=operator.pk)

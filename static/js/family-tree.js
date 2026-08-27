@@ -97,7 +97,7 @@
       var name=document.createElement("strong");
       name.textContent=person.data["full name"];
       var lifespan=document.createElement("small");
-      lifespan.textContent=person.data.birthday;
+      lifespan.textContent=(person.data["wife label"]?person.data["wife label"]+" · ":"")+person.data.birthday;
       link.append(avatar,name,lifespan);
       return link;
     }
@@ -113,7 +113,8 @@
       nearbyInner.appendChild(element);
     }
     function relatedPeople(person,relation){
-      return (person.rels[relation]||[]).map(function(id){return peopleById[id];}).filter(Boolean).sort(compareChildrenByBirthYear);
+      var related=(person.rels[relation]||[]).map(function(id){return peopleById[id];}).filter(Boolean);
+      return relation==="spouses"?related:related.sort(compareChildrenByBirthYear);
     }
     function renderNearbyRelationships(id){
       var person=peopleById[id];
@@ -151,7 +152,10 @@
       nearbySection.setAttribute("aria-label","Quan hệ quanh "+person.data["full name"]);
     }
     var chart=window.f3.createChart("#FamilyChart",data).setTransitionTime(350).setSingleParentEmptyCard(false).setSortChildrenFunction(compareChildrenByBirthYear);
-    var cards=chart.setCardHtml().setCardDisplay([["full name"],["birthday"]]);
+    var cards=chart.setCardHtml().setCardDisplay([
+      ["full name"],
+      function(person){return (person.data["wife label"]?person.data["wife label"]+" · ":"")+person.data.birthday;}
+    ]);
     function activateCard(event,datum){
       var id=datum.data.id;
       if(selectedId===id){window.location.href="/people/"+id+"/";return;}

@@ -457,7 +457,11 @@ def add_relative(request, person_id):
             if relation == AddRelativeForm.RelationType.PARENT:
                 ParentChild.objects.create(parent=relative, child=focus_person)
             elif relation == AddRelativeForm.RelationType.SPOUSE:
-                Marriage.objects.create(spouse_one=focus_person, spouse_two=relative)
+                Marriage.objects.create(
+                    spouse_one=focus_person,
+                    spouse_two=relative,
+                    wife_order=form.cleaned_data.get("wife_order") or 1,
+                )
             else:
                 for parent_link in focus_person.parent_links.select_related("parent"):
                     ParentChild.objects.create(parent=parent_link.parent, child=relative)

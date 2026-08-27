@@ -139,11 +139,23 @@ class ViewTests(TestCase):
 
         self.client.post(
             reverse("genealogy:add_relative", args=[self.father.pk]),
-            {**common, "relation_type": "spouse", "full_name": "Trần Thị Vợ", "gender": Person.Gender.FEMALE},
+            {
+                **common,
+                "relation_type": "spouse",
+                "full_name": "Trần Thị Vợ",
+                "gender": Person.Gender.FEMALE,
+                "wife_order": 2,
+            },
         )
         spouse = Person.objects.get(full_name="Trần Thị Vợ")
         self.assertFalse(spouse.is_clan_member)
-        self.assertTrue(Marriage.objects.filter(spouse_one=self.father, spouse_two=spouse).exists())
+        self.assertTrue(
+            Marriage.objects.filter(
+                spouse_one=self.father,
+                spouse_two=spouse,
+                wife_order=2,
+            ).exists()
+        )
 
         self.client.post(
             reverse("genealogy:add_relative", args=[self.father.pk]),
@@ -181,6 +193,44 @@ class ViewTests(TestCase):
         self.assertEqual(duplicate_response.status_code, 200)
         self.assertContains(duplicate_response, "Hai người này đã có quan hệ vợ/chồng.")
         self.assertEqual(Marriage.objects.count(), 1)
+
+    def test_missing_wife_order_uses_next_available_number(self):
+        first_wife = Person.objects.create(
+            full_name="Trần Thị Cả",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        Marriage.objects.create(
+            spouse_one=self.father,
+            spouse_two=first_wife,
+            wife_order=1,
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse("genealogy:add_relative", args=[self.father.pk]),
+            {
+                "relation_type": "spouse",
+                "full_name": "Lê Thị Hai",
+                "gender": Person.Gender.FEMALE,
+                "birth_year": "",
+                "familiar_name": "",
+                "confirm_duplicate": "",
+            },
+        )
+
+        second_wife = Person.objects.get(full_name="Lê Thị Hai")
+        self.assertRedirects(
+            response,
+            reverse("genealogy:person_profile", args=[second_wife.pk]),
+        )
+        self.assertEqual(
+            Marriage.objects.get(
+                spouse_one=self.father,
+                spouse_two=second_wife,
+            ).wife_order,
+            2,
+        )
 
     def test_admin_can_link_existing_parent_and_sibling(self):
         parent = Person.objects.create(full_name="Nguyễn Văn Ông", gender=Person.Gender.MALE)

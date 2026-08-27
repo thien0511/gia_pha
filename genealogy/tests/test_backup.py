@@ -9,7 +9,7 @@ from django.core.files.storage import default_storage
 from django.test import TestCase, override_settings
 from openpyxl import load_workbook
 
-from genealogy.models import Account, ClanSettings, ParentChild, Person
+from genealogy.models import Account, ClanSettings, Marriage, ParentChild, Person
 from genealogy.services.backup import WORKBOOK_NAME, create_backup_bytes, inspect_backup, restore_backup
 
 
@@ -42,7 +42,24 @@ class BackupTests(TestCase):
             workbook = load_workbook(io.BytesIO(archive.read(WORKBOOK_NAME)), data_only=True)
         headers = [cell.value for cell in workbook["Accounts"][1]]
         self.assertNotIn("password", headers)
-        self.assertEqual(workbook["Metadata"][2][1].value, "1")
+        self.assertEqual(workbook["Metadata"][2][1].value, "2")
+
+    def test_backup_round_trip_preserves_wife_order(self):
+        wife = Person.objects.create(
+            full_name="Trần Thị Hai",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        Marriage.objects.create(
+            spouse_one=self.parent,
+            spouse_two=wife,
+            wife_order=2,
+        )
+        payload = create_backup_bytes()
+
+        restore_backup(payload, self.admin)
+
+        self.assertEqual(Marriage.objects.get().wife_order, 2)
 
     def test_backup_round_trip_restores_people_and_relations(self):
         payload = create_backup_bytes()

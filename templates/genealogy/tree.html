@@ -22,7 +22,7 @@
     <section id="nearbyRelationships" class="focus-tree" aria-label="Quan hệ quanh {{ focus.full_name }}">
       <div class="focus-tree-inner" id="focusTreeInner">
         {% if parents %}<p class="generation-label">Cha mẹ</p><div class="tree-row">{% for person in parents %}<a class="tree-person" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div><div class="tree-line"></div>{% endif %}
-        <p class="generation-label">Đang chọn</p><div class="tree-row"><a class="tree-person selected" href="{% url 'genealogy:person_profile' focus.pk %}"><span class="avatar">{{ focus.initials }}</span><strong>{{ focus.full_name }}</strong><small>{{ focus.lifespan }}</small></a>{% for person in spouses %}<span class="marriage-line"></span><a class="tree-person spouse" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div>
+        <p class="generation-label">Đang chọn</p><div class="tree-row"><a class="tree-person selected" href="{% url 'genealogy:person_profile' focus.pk %}"><span class="avatar">{{ focus.initials }}</span><strong>{{ focus.full_name }}</strong><small>{% if focus.wife_rank_label %}{{ focus.wife_rank_label }} · {% endif %}{{ focus.lifespan }}</small></a>{% for person in spouses %}<span class="marriage-line"></span><a class="tree-person spouse" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{% if person.wife_rank_label %}{{ person.wife_rank_label }} · {% endif %}{{ person.lifespan }}</small></a>{% endfor %}</div>
         {% if children %}<div class="tree-line"></div><p class="generation-label">Con cái</p><div class="tree-row tree-children">{% for person in children %}<a class="tree-person" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div>{% endif %}
       </div>
     </section>
@@ -34,5 +34,5 @@
   {{ chart_data|json_script:"familyChartData" }}
   <script src="{% static 'vendor/family-chart/d3.min.js' %}"></script>
   <script src="{% static 'vendor/family-chart/family-chart.min.js' %}"></script>
-  <script src="{% static 'js/family-tree.js' %}?v=5"></script>
+  <script src="{% static 'js/family-tree.js' %}?v=6"></script>
 {% endblock %}

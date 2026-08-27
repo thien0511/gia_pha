@@ -241,6 +241,7 @@ class Marriage(models.Model):
     spouse_two = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="marriages_as_two")
     start_year = models.PositiveSmallIntegerField(null=True, blank=True)
     end_year = models.PositiveSmallIntegerField(null=True, blank=True)
+    wife_order = models.PositiveSmallIntegerField("Thứ bậc người vợ", default=1)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -261,6 +262,22 @@ class Marriage(models.Model):
         ).exclude(pk=self.pk).exists()
         if reverse_exists:
             raise ValidationError("Quan hệ vợ/chồng này đã tồn tại.")
+        if self.wife_order < 1:
+            raise ValidationError({"wife_order": "Thứ bậc người vợ phải từ 1 trở lên."})
+        husband = self.husband
+        if husband:
+            existing_marriages = (
+                Marriage.objects.filter(Q(spouse_one=husband) | Q(spouse_two=husband))
+                .exclude(pk=self.pk)
+                .select_related("spouse_one", "spouse_two")
+            )
+            if any(
+                marriage.wife is not None and marriage.wife_order == self.wife_order
+                for marriage in existing_marriages
+            ):
+                raise ValidationError(
+                    {"wife_order": f"{husband.full_name} đã có vợ ở thứ bậc này."}
+                )
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -268,6 +285,37 @@ class Marriage(models.Model):
 
     def other_spouse(self, person):
         return self.spouse_two if self.spouse_one_id == person.pk else self.spouse_one
+
+    @classmethod
+    def next_wife_order(cls, husband):
+        used_orders = {
+            marriage.wife_order
+            for marriage in cls.objects.filter(
+                Q(spouse_one=husband) | Q(spouse_two=husband)
+            ).select_related("spouse_one", "spouse_two")
+            if marriage.wife is not None
+        }
+        wife_order = 1
+        while wife_order in used_orders:
+            wife_order += 1
+        return wife_order
+
+    @property
+    def husband(self):
+        if self.spouse_one.gender == Person.Gender.MALE and self.spouse_two.gender == Person.Gender.FEMALE:
+            return self.spouse_one
+        if self.spouse_two.gender == Person.Gender.MALE and self.spouse_one.gender == Person.Gender.FEMALE:
+            return self.spouse_two
+        return None
+
+    @property
+    def wife(self):
+        husband = self.husband
+        return self.other_spouse(husband) if husband else None
+
+    @property
+    def wife_order_label(self):
+        return "Vợ cả" if self.wife_order == 1 else f"Vợ {self.wife_order}"
 
     def __str__(self):
         return f"{self.spouse_one} — {self.spouse_two}"

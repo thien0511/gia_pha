@@ -212,6 +212,13 @@ class AddRelativeForm(forms.Form):
     familiar_name = forms.CharField(label="Tên thường gọi", max_length=100, required=False)
     birth_year = forms.IntegerField(label="Năm sinh", min_value=1800, max_value=2200, required=False)
     gender = forms.ChoiceField(label="Giới tính", choices=Person.Gender.choices)
+    wife_order = forms.IntegerField(
+        label="Thứ bậc người vợ",
+        min_value=1,
+        initial=1,
+        required=False,
+        help_text="Chỉ áp dụng khi thêm vợ: nhập 1 cho Vợ cả, 2 cho Vợ 2, ...",
+    )
     confirm_duplicate = forms.BooleanField(
         label="Tôi đã kiểm tra và đây là người khác", required=False
     )
@@ -219,6 +226,8 @@ class AddRelativeForm(forms.Form):
     def __init__(self, *args, **kwargs):
         self.focus_person = kwargs.pop("focus_person")
         super().__init__(*args, **kwargs)
+        if self.focus_person.gender == Person.Gender.MALE:
+            self.fields["wife_order"].initial = Marriage.next_wife_order(self.focus_person)
 
     def clean(self):
         cleaned = super().clean()
@@ -236,6 +245,33 @@ class AddRelativeForm(forms.Form):
                     "Đã có người trùng tên hoặc năm sinh. Hãy mở tìm kiếm để kiểm tra, rồi xác nhận nếu đây là người khác.",
                 )
         relation = cleaned.get("relation_type")
+        gender = cleaned.get("gender")
+        if relation == self.RelationType.SPOUSE and {
+            self.focus_person.gender,
+            gender,
+        } == {Person.Gender.MALE, Person.Gender.FEMALE}:
+            wife_order = cleaned.get("wife_order")
+            if not wife_order:
+                husband = (
+                    self.focus_person
+                    if self.focus_person.gender == Person.Gender.MALE
+                    else None
+                )
+                cleaned["wife_order"] = (
+                    Marriage.next_wife_order(husband) if husband else 1
+                )
+            else:
+                husband = self.focus_person if self.focus_person.gender == Person.Gender.MALE else None
+                if husband:
+                    marriages = Marriage.objects.filter(
+                        Q(spouse_one=husband) | Q(spouse_two=husband),
+                        wife_order=wife_order,
+                    ).select_related("spouse_one", "spouse_two")
+                    if any(marriage.wife is not None for marriage in marriages):
+                        self.add_error(
+                            "wife_order",
+                            f"{husband.full_name} đã có vợ ở thứ bậc này.",
+                        )
         if relation == self.RelationType.PARENT and self.focus_person.parent_links.count() >= 2:
             self.add_error("relation_type", "Hồ sơ này đã có đủ hai cha/mẹ. Hãy kiểm tra lại quan hệ hiện có.")
         if relation == self.RelationType.SIBLING and not self.focus_person.parent_links.exists():
@@ -267,10 +303,19 @@ class LinkExistingPersonForm(forms.Form):
         queryset=Person.objects.none(),
         empty_label="Chọn một người",
     )
+    wife_order = forms.IntegerField(
+        label="Thứ bậc người vợ",
+        min_value=1,
+        initial=1,
+        required=False,
+        help_text="Chỉ áp dụng khi liên kết vợ: nhập 1 cho Vợ cả, 2 cho Vợ 2, ...",
+    )
 
     def __init__(self, *args, **kwargs):
         self.focus_person = kwargs.pop("focus_person")
         super().__init__(*args, **kwargs)
+        if self.focus_person.gender == Person.Gender.MALE:
+            self.fields["wife_order"].initial = Marriage.next_wife_order(self.focus_person)
         if not self.focus_person.can_add_children:
             self.fields["relation_type"].choices = tuple(
                 choice
@@ -295,6 +340,33 @@ class LinkExistingPersonForm(forms.Form):
             ).exists()
             if exists:
                 self.add_error(None, "Hai người này đã có quan hệ vợ/chồng.")
+            if {self.focus_person.gender, related_person.gender} == {
+                Person.Gender.MALE,
+                Person.Gender.FEMALE,
+            }:
+                wife_order = cleaned.get("wife_order")
+                if not wife_order:
+                    husband = (
+                        self.focus_person
+                        if self.focus_person.gender == Person.Gender.MALE
+                        else related_person
+                    )
+                    cleaned["wife_order"] = Marriage.next_wife_order(husband)
+                else:
+                    husband = (
+                        self.focus_person
+                        if self.focus_person.gender == Person.Gender.MALE
+                        else related_person
+                    )
+                    marriages = Marriage.objects.filter(
+                        Q(spouse_one=husband) | Q(spouse_two=husband),
+                        wife_order=wife_order,
+                    ).select_related("spouse_one", "spouse_two")
+                    if any(marriage.wife is not None for marriage in marriages):
+                        self.add_error(
+                            "wife_order",
+                            f"{husband.full_name} đã có vợ ở thứ bậc này.",
+                        )
             return cleaned
 
         if relation in (self.RelationType.PARENT, self.RelationType.CHILD):
@@ -353,7 +425,11 @@ class LinkExistingPersonForm(forms.Form):
         elif relation == self.RelationType.CHILD:
             ParentChild.objects.create(parent=self.focus_person, child=related_person)
         elif relation == self.RelationType.SPOUSE:
-            Marriage.objects.create(spouse_one=self.focus_person, spouse_two=related_person)
+            Marriage.objects.create(
+                spouse_one=self.focus_person,
+                spouse_two=related_person,
+                wife_order=self.cleaned_data.get("wife_order") or 1,
+            )
         else:
             parent_ids = self.focus_person.parent_links.values_list("parent_id", flat=True)
             for parent_id in parent_ids:

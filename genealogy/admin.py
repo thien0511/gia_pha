@@ -28,5 +28,10 @@ class PersonAdmin(admin.ModelAdmin):
 
 
 admin.site.register(ParentChild)
-admin.site.register(Marriage)
+@admin.register(Marriage)
+class MarriageAdmin(admin.ModelAdmin):
+    list_display = ("spouse_one", "spouse_two", "wife_order", "start_year", "end_year")
+    list_editable = ("wife_order",)
+
+
 admin.site.register(ClanSettings)

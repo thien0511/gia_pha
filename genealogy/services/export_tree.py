@@ -30,11 +30,20 @@ def _font(size, bold=False):
 
 def _spouse_names(person):
     marriages = Marriage.objects.filter(spouse_one=person) | Marriage.objects.filter(spouse_two=person)
-    names = []
+    spouse_relations = []
     for marriage in marriages.select_related("spouse_one", "spouse_two"):
         spouse = marriage.other_spouse(person)
         if spouse.deleted_at is None:
-            names.append(spouse.full_name)
+            spouse_relations.append((marriage, spouse))
+    spouse_relations.sort(key=lambda relation: (relation[0].wife_order, relation[1].full_name.casefold()))
+    names = []
+    for marriage, spouse in spouse_relations:
+        label = (
+            marriage.wife_order_label
+            if marriage.wife is not None and marriage.wife.pk == spouse.pk
+            else ""
+        )
+        names.append(f"{label}: {spouse.full_name}" if label else spouse.full_name)
     return names
 
 

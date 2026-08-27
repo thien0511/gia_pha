@@ -44,6 +44,17 @@ class AddChildForm(forms.Form):
     )
 
     @staticmethod
+    def _husbands_of(mother):
+        return Person.objects.filter(
+            deleted_at__isnull=True,
+            gender=Person.Gender.MALE,
+            is_clan_member=True,
+        ).filter(
+            Q(marriages_as_one__spouse_two=mother)
+            | Q(marriages_as_two__spouse_one=mother)
+        ).distinct().order_by("full_name")
+
+    @staticmethod
     def _wives_of(father):
         return Person.objects.filter(
             deleted_at__isnull=True,
@@ -83,6 +94,7 @@ class AddChildForm(forms.Form):
 
         if focus_person:
             if focus_person.gender == Person.Gender.FEMALE:
+                self.fields["father"].queryset = self._husbands_of(focus_person)
                 self.fields["mother"].initial = focus_person
             elif focus_person.gender == Person.Gender.MALE:
                 self.fields["father"].initial = focus_person

@@ -32,6 +32,9 @@ class ViewTests(TestCase):
             full_name="Nguyễn Văn Thủy Tổ",
             gender=Person.Gender.MALE,
             birth_year=1900,
+            memorial_day=12,
+            memorial_month=3,
+            memorial_calendar=Person.CalendarType.LUNAR,
         )
         settings = ClanSettings.load()
         settings.root_person = root
@@ -59,6 +62,7 @@ class ViewTests(TestCase):
             '<section id="nearbyRelationships" class="focus-tree" '
             'aria-label="Quan hệ quanh Nguyễn Văn Thủy Tổ">',
         )
+        self.assertContains(tree_response, "Giỗ 12/3 âm lịch")
 
         focused_response = self.client.get(
             reverse("genealogy:tree"),

@@ -145,6 +145,7 @@
       var details=[];
       if(person.data["wife label"]){details.push(person.data["wife label"]);}
       details.push(person.data.birthday);
+      if(person.data["memorial date"]){details.push(person.data["memorial date"]);}
       lifespan.textContent=details.join(" · ");
       link.append(avatar,name);
       if(relationshipLabel){
@@ -233,6 +234,7 @@
         if(person.data["wife label"]){details.push(person.data["wife label"]);}
         if(person.data.adopted){details.push('<span class="relationship-badge family-card-badge">Con nuôi</span>');}
         details.push(person.data.birthday);
+        if(person.data["memorial date"]){details.push(person.data["memorial date"]);}
         return details.join(" · ");
       }
     ]);
@@ -267,7 +269,8 @@
         node.setAttribute("tabindex","0");
         node.dataset.personId=datum.data.id;
         var adoptedLabel=datum.data.data.adopted?". Con nuôi":"";
-        node.setAttribute("aria-label",datum.data.data["full name"]+adoptedLabel+". "+datum.data.data.birthday+". Nhấn Enter để chọn hoặc mở hồ sơ.");
+        var memorialLabel=datum.data.data["memorial date"]?". "+datum.data.data["memorial date"]:"";
+        node.setAttribute("aria-label",datum.data.data["full name"]+adoptedLabel+". "+datum.data.data.birthday+memorialLabel+". Nhấn Enter để chọn hoặc mở hồ sơ.");
         if(node.dataset.keyboardReady){return;}
         node.dataset.keyboardReady="true";
         node.addEventListener("keydown",function(event){

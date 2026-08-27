@@ -153,9 +153,12 @@ def build_tree_png(root, clan_name):
     current_y = top
     for row in rows:
         row["x"] = 70 + min(row["depth"], 16) * 64
-        available = max(280, width - 70 - row["x"] - 250)
+        available = max(280, width - 70 - row["x"] - 40)
         row["label_lines"] = _wrap_text(measuring_draw, row["label"], heading_font, available)
-        row["card_height"] = max(58, 18 + len(row["label_lines"]) * 32)
+        row["details"] = row["person"].lifespan
+        if row["person"].memorial_date_label:
+            row["details"] += f" · {row['person'].memorial_date_label}"
+        row["card_height"] = max(78, 18 + len(row["label_lines"]) * 32 + 26)
         row["y"] = current_y
         current_y += row["card_height"] + 18
     height = max(420, current_y + bottom)
@@ -196,9 +199,8 @@ def build_tree_png(root, clan_name):
         draw.rounded_rectangle((x, y, card_right, y + card_height), radius=12, fill=SURFACE, outline=BORDER, width=2)
         for line_index, line in enumerate(row["label_lines"]):
             draw.text((x + 20, y + 8 + line_index * 32), line, fill=TEXT, font=heading_font)
-        life = row["person"].lifespan
-        life_width = draw.textbbox((0, 0), life, font=small_font)[2]
-        draw.text((card_right - life_width - 20, y + 17), life, fill=SECONDARY, font=small_font)
+        details_y = y + 12 + len(row["label_lines"]) * 32
+        draw.text((x + 20, details_y), row["details"], fill=SECONDARY, font=small_font)
 
     if not rows:
         draw.text((60, 190), "Chưa có dữ liệu để xuất.", fill=SECONDARY, font=heading_font)

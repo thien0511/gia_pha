@@ -160,6 +160,18 @@ class Person(models.Model):
         return "Chưa rõ năm sinh"
 
     @property
+    def memorial_date_label(self):
+        if not self.memorial_day or not self.memorial_month:
+            return ""
+        label = (
+            f"Giỗ {self.memorial_day}/{self.memorial_month} "
+            f"{self.get_memorial_calendar_display().lower()}"
+        )
+        if self.memorial_is_leap_month:
+            label += " (tháng nhuận)"
+        return label
+
+    @property
     def initials(self):
         parts = [part for part in self.full_name.split() if part]
         if not parts:

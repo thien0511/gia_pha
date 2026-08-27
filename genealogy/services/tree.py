@@ -230,6 +230,7 @@ def family_chart_data(root):
                     "full name": person.full_name,
                     "birthday": person.lifespan,
                     "birth year": person.birth_year,
+                    "memorial date": person.memorial_date_label,
                     "wife order": wife_orders.get(person_id),
                     "wife label": wife_labels.get(person_id, ""),
                     "adopted": ParentChild.RelationshipType.ADOPTIVE

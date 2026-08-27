@@ -67,6 +67,29 @@ class RelationshipValidationTests(TestCase):
 
 
 class FamilyChartCapacityTests(TestCase):
+    def test_memorial_date_is_serialized_for_tree_cards(self):
+        root = Person.objects.create(
+            full_name="Thủy tổ",
+            memorial_day=12,
+            memorial_month=3,
+            memorial_calendar=Person.CalendarType.LUNAR,
+            memorial_is_leap_month=True,
+        )
+
+        chart = family_chart_data(root)
+
+        self.assertEqual(
+            chart[0]["data"]["memorial date"],
+            "Giỗ 12/3 âm lịch (tháng nhuận)",
+        )
+
+    def test_tree_memorial_date_is_empty_when_not_recorded(self):
+        root = Person.objects.create(full_name="Thủy tổ")
+
+        chart = family_chart_data(root)
+
+        self.assertEqual(chart[0]["data"]["memorial date"], "")
+
     def test_wives_are_serialized_from_first_to_last(self):
         husband = Person.objects.create(full_name="Nguyễn Văn Chồng", gender=Person.Gender.MALE)
         first_wife = Person.objects.create(full_name="Vợ Cả", gender=Person.Gender.FEMALE, is_clan_member=False)

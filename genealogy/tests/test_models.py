@@ -108,6 +108,29 @@ class FamilyChartCapacityTests(TestCase):
         self.assertEqual(birth_years[str(older.pk)], 1970)
         self.assertIsNone(birth_years[str(unknown.pk)])
 
+    def test_adoptive_relationship_is_serialized_for_both_directions(self):
+        root = Person.objects.create(full_name="Cha nuôi", gender=Person.Gender.MALE)
+        child = Person.objects.create(full_name="Con nuôi", birth_year=2000)
+        ParentChild.objects.create(
+            parent=root,
+            child=child,
+            relationship_type=ParentChild.RelationshipType.ADOPTIVE,
+        )
+
+        chart = family_chart_data(root)
+
+        root_row = next(row for row in chart if row["id"] == str(root.pk))
+        child_row = next(row for row in chart if row["id"] == str(child.pk))
+        self.assertEqual(
+            root_row["data"]["child relationship types"][str(child.pk)],
+            ParentChild.RelationshipType.ADOPTIVE,
+        )
+        self.assertEqual(
+            child_row["data"]["parent relationship types"][str(root.pk)],
+            ParentChild.RelationshipType.ADOPTIVE,
+        )
+        self.assertTrue(child_row["data"]["adopted"])
+
     def test_200_people_are_serialized_in_three_queries(self):
         root = Person.objects.create(full_name="Thủy tổ")
         descendants = [Person(full_name=f"Thành viên {index:03d}") for index in range(199)]

@@ -435,6 +435,69 @@ class ViewTests(TestCase):
         self.assertRedirects(response, reverse("genealogy:person_profile", args=[child.pk]))
         self.assertTrue(ParentChild.objects.filter(parent=self.father, child=child).exists())
 
+    def test_adoptive_child_is_saved_and_labeled_on_profiles_and_tree(self):
+        settings = ClanSettings.load()
+        settings.root_person = self.father
+        settings.save(update_fields=["root_person"])
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse("genealogy:add_child_for_person", args=[self.father.pk]),
+            {
+                "full_name": "Nguyễn Văn Con Nuôi",
+                "birth_year": 1995,
+                "gender": Person.Gender.MALE,
+                "father": self.father.pk,
+                "mother": "",
+                "relationship_type": ParentChild.RelationshipType.ADOPTIVE,
+            },
+        )
+
+        child = Person.objects.get(full_name="Nguyễn Văn Con Nuôi")
+        self.assertRedirects(response, reverse("genealogy:person_profile", args=[child.pk]))
+        link = ParentChild.objects.get(parent=self.father, child=child)
+        self.assertEqual(link.relationship_type, ParentChild.RelationshipType.ADOPTIVE)
+
+        child_profile = self.client.get(reverse("genealogy:person_profile", args=[child.pk]))
+        father_profile = self.client.get(reverse("genealogy:person_profile", args=[self.father.pk]))
+        self.assertContains(child_profile, "Cha nuôi")
+        self.assertContains(father_profile, "Con nuôi")
+
+        tree_response = self.client.get(reverse("genealogy:tree"), {"focus": child.pk})
+        child_row = next(
+            row for row in tree_response.context["chart_data"] if row["id"] == str(child.pk)
+        )
+        self.assertTrue(child_row["data"]["adopted"])
+        self.assertTrue(tree_response.context["has_adoptive_relationships"])
+        self.assertContains(tree_response, "Đường nét đứt biểu thị quan hệ nhận nuôi.")
+
+        export_response = self.client.get(reverse("genealogy:export_tree_png"))
+        self.assertEqual(export_response.status_code, 200)
+        self.assertEqual(export_response["Content-Type"], "image/png")
+        self.assertEqual(Image.open(io.BytesIO(export_response.content)).format, "PNG")
+
+    def test_admin_can_link_existing_person_as_adoptive_child(self):
+        child = Person.objects.create(full_name="Nguyễn Văn Đã Có")
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse("genealogy:link_existing_person", args=[self.father.pk]),
+            {
+                "relation_type": "child",
+                "related_person": child.pk,
+                "parent_child_type": ParentChild.RelationshipType.ADOPTIVE,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("genealogy:person_profile", args=[self.father.pk]),
+        )
+        self.assertEqual(
+            ParentChild.objects.get(parent=self.father, child=child).relationship_type,
+            ParentChild.RelationshipType.ADOPTIVE,
+        )
+
     def test_admin_cannot_add_children_for_daughter_or_son_in_law(self):
         daughter = Person.objects.create(
             full_name="Nguyễn Thị Con Gái",

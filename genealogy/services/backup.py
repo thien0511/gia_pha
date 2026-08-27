@@ -15,8 +15,8 @@ from openpyxl import Workbook, load_workbook
 from genealogy.models import Account, ClanSettings, Marriage, ParentChild, Person
 
 
-SCHEMA_VERSION = "2"
-SUPPORTED_SCHEMA_VERSIONS = {"1", SCHEMA_VERSION}
+SCHEMA_VERSION = "3"
+SUPPORTED_SCHEMA_VERSIONS = {"1", "2", SCHEMA_VERSION}
 WORKBOOK_NAME = "gia_pha.xlsx"
 REQUIRED_SHEETS = {"Metadata", "People", "ParentChild", "Marriages", "Accounts", "Photos"}
 PERSON_FIELDS = [
@@ -79,9 +79,13 @@ def create_backup_bytes():
         people_sheet.append(row)
 
     parent_sheet = workbook.create_sheet("ParentChild")
-    parent_sheet.append(["parent_id", "child_id"])
+    parent_sheet.append(["parent_id", "child_id", "relationship_type"])
     for link in ParentChild.objects.all():
-        parent_sheet.append([str(link.parent_id), str(link.child_id)])
+        parent_sheet.append([
+            str(link.parent_id),
+            str(link.child_id),
+            link.relationship_type,
+        ])
 
     marriage_sheet = workbook.create_sheet("Marriages")
     marriage_sheet.append(
@@ -177,6 +181,11 @@ def _validate_relationship_rows(people_rows, parent_rows, marriage_rows, account
             raise BackupError("Quan hệ cha–con tham chiếu thành viên không hợp lệ.")
         if (parent, child) in seen_parent_links:
             raise BackupError("Gói backup có quan hệ cha–con trùng.")
+        relationship_type = (
+            row.get("relationship_type") or ParentChild.RelationshipType.BIOLOGICAL
+        )
+        if relationship_type not in ParentChild.RelationshipType.values:
+            raise BackupError("Loại quan hệ cha–con trong gói backup không hợp lệ.")
         seen_parent_links.add((parent, child))
         adjacency[parent].append(child)
     visiting, visited = set(), set()
@@ -305,7 +314,14 @@ def restore_backup(data, operator):
             people_by_id = {str(person.pk): person for person in Person.objects.all()}
 
             ParentChild.objects.bulk_create([
-                ParentChild(parent=people_by_id[str(row["parent_id"])], child=people_by_id[str(row["child_id"])])
+                ParentChild(
+                    parent=people_by_id[str(row["parent_id"])],
+                    child=people_by_id[str(row["child_id"])],
+                    relationship_type=(
+                        row.get("relationship_type")
+                        or ParentChild.RelationshipType.BIOLOGICAL
+                    ),
+                )
                 for row in parent_rows
             ])
             Marriage.objects.bulk_create([

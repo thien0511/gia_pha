@@ -42,7 +42,21 @@ class BackupTests(TestCase):
             workbook = load_workbook(io.BytesIO(archive.read(WORKBOOK_NAME)), data_only=True)
         headers = [cell.value for cell in workbook["Accounts"][1]]
         self.assertNotIn("password", headers)
-        self.assertEqual(workbook["Metadata"][2][1].value, "2")
+        self.assertEqual(workbook["Metadata"][2][1].value, "3")
+
+    def test_backup_round_trip_preserves_adoptive_relationship(self):
+        link = ParentChild.objects.get(parent=self.parent, child=self.child)
+        link.relationship_type = ParentChild.RelationshipType.ADOPTIVE
+        link.save(update_fields=["relationship_type"])
+
+        payload = create_backup_bytes()
+        restore_backup(payload, self.admin)
+
+        restored_link = ParentChild.objects.get(parent_id=self.parent.pk, child_id=self.child.pk)
+        self.assertEqual(
+            restored_link.relationship_type,
+            ParentChild.RelationshipType.ADOPTIVE,
+        )
 
     def test_backup_round_trip_preserves_wife_order(self):
         wife = Person.objects.create(

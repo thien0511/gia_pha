@@ -154,11 +154,15 @@ def family_tree(request):
     focus = active_people().filter(pk=focus_id).first() if focus_id else None
     if not focus:
         focus = settings.root_person or request.user.linked_person or active_people().first()
+    chart_data = family_chart_data(settings.root_person)
     context = {
         "clan_settings": settings,
         "focus": focus,
         "generations": descendant_generations(settings.root_person, max_generations=5),
-        "chart_data": family_chart_data(settings.root_person),
+        "chart_data": chart_data,
+        "has_adoptive_relationships": any(
+            row["data"].get("adopted") for row in chart_data
+        ),
     }
     if focus:
         context.update(relationships_for(focus))
@@ -208,7 +212,14 @@ def add_child(request, person_id=None):
             )
             for parent in (form.cleaned_data.get("father"), form.cleaned_data.get("mother")):
                 if parent:
-                    ParentChild.objects.create(parent=parent, child=child)
+                    ParentChild.objects.create(
+                        parent=parent,
+                        child=child,
+                        relationship_type=(
+                            form.cleaned_data.get("relationship_type")
+                            or ParentChild.RelationshipType.BIOLOGICAL
+                        ),
+                    )
         messages.success(request, f"Đã thêm {child.full_name} vào cây gia phả.")
         return redirect("genealogy:person_profile", person_id=child.pk)
 
@@ -457,7 +468,14 @@ def add_relative(request, person_id):
                 ),
             )
             if relation == AddRelativeForm.RelationType.PARENT:
-                ParentChild.objects.create(parent=relative, child=focus_person)
+                ParentChild.objects.create(
+                    parent=relative,
+                    child=focus_person,
+                    relationship_type=(
+                        form.cleaned_data.get("parent_child_type")
+                        or ParentChild.RelationshipType.BIOLOGICAL
+                    ),
+                )
             elif relation == AddRelativeForm.RelationType.SPOUSE:
                 Marriage.objects.create(
                     spouse_one=focus_person,

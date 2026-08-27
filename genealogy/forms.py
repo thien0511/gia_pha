@@ -35,6 +35,13 @@ class AddChildForm(forms.Form):
     gender = forms.ChoiceField(label="Giới tính", choices=Person.Gender.choices)
     father = forms.ModelChoiceField(label="Cha", queryset=Person.objects.none(), required=False)
     mother = forms.ModelChoiceField(label="Mẹ", queryset=Person.objects.none(), required=False)
+    relationship_type = forms.ChoiceField(
+        label="Loại quan hệ cha/mẹ–con",
+        choices=ParentChild.RelationshipType.choices,
+        initial=ParentChild.RelationshipType.BIOLOGICAL,
+        required=False,
+        help_text="Áp dụng cho cả cha và mẹ được chọn.",
+    )
 
     @staticmethod
     def _wives_of(father):
@@ -219,6 +226,13 @@ class AddRelativeForm(forms.Form):
         required=False,
         help_text="Chỉ áp dụng khi thêm vợ: nhập 1 cho Vợ cả, 2 cho Vợ 2, ...",
     )
+    parent_child_type = forms.ChoiceField(
+        label="Nếu là cha/mẹ: loại quan hệ",
+        choices=ParentChild.RelationshipType.choices,
+        initial=ParentChild.RelationshipType.BIOLOGICAL,
+        required=False,
+        help_text="Chọn Con nuôi khi người đang mở là con nuôi của cha/mẹ này.",
+    )
     confirm_duplicate = forms.BooleanField(
         label="Tôi đã kiểm tra và đây là người khác", required=False
     )
@@ -309,6 +323,12 @@ class LinkExistingPersonForm(forms.Form):
         initial=1,
         required=False,
         help_text="Chỉ áp dụng khi liên kết vợ: nhập 1 cho Vợ cả, 2 cho Vợ 2, ...",
+    )
+    parent_child_type = forms.ChoiceField(
+        label="Nếu là cha/mẹ hoặc con: loại quan hệ",
+        choices=ParentChild.RelationshipType.choices,
+        initial=ParentChild.RelationshipType.BIOLOGICAL,
+        required=False,
     )
 
     def __init__(self, *args, **kwargs):
@@ -420,10 +440,22 @@ class LinkExistingPersonForm(forms.Form):
     def save(self):
         relation = self.cleaned_data["relation_type"]
         related_person = self.cleaned_data["related_person"]
+        relationship_type = (
+            self.cleaned_data.get("parent_child_type")
+            or ParentChild.RelationshipType.BIOLOGICAL
+        )
         if relation == self.RelationType.PARENT:
-            ParentChild.objects.create(parent=related_person, child=self.focus_person)
+            ParentChild.objects.create(
+                parent=related_person,
+                child=self.focus_person,
+                relationship_type=relationship_type,
+            )
         elif relation == self.RelationType.CHILD:
-            ParentChild.objects.create(parent=self.focus_person, child=related_person)
+            ParentChild.objects.create(
+                parent=self.focus_person,
+                child=related_person,
+                relationship_type=relationship_type,
+            )
         elif relation == self.RelationType.SPOUSE:
             Marriage.objects.create(
                 spouse_one=self.focus_person,

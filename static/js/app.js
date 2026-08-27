@@ -70,6 +70,7 @@
     document.getElementById("confirmInitials").textContent=parts.slice(-2).map(function(item){return item[0];}).join("").toUpperCase()||"?";
     document.getElementById("confirmName").textContent=name;
     document.getElementById("confirmDetails").textContent="Sinh năm "+year+" · "+gender;
+    document.getElementById("confirmRelationshipType").textContent=selectedText("id_relationship_type");
     document.getElementById("confirmFather").textContent=selectedText("id_father");
     document.getElementById("confirmMother").textContent=selectedText("id_mother");
   }

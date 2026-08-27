@@ -18,12 +18,39 @@ def _birth_order(person):
 
 
 def relationships_for(person):
-    parents = list(
-        active_people().filter(child_links__child=person).distinct().order_by("birth_year", "full_name")
+    parent_links = list(
+        person.parent_links.filter(parent__deleted_at__isnull=True).select_related("parent")
     )
-    children = list(
-        active_people().filter(parent_links__parent=person).distinct().order_by("birth_year", "full_name")
+    parent_links.sort(key=lambda link: _birth_order(link.parent))
+    parents = []
+    for link in parent_links:
+        parent = link.parent
+        parent.relationship_is_adoptive = (
+            link.relationship_type == ParentChild.RelationshipType.ADOPTIVE
+        )
+        if parent.relationship_is_adoptive:
+            if parent.gender == Person.Gender.MALE:
+                parent.relationship_label = "Cha nuôi"
+            elif parent.gender == Person.Gender.FEMALE:
+                parent.relationship_label = "Mẹ nuôi"
+            else:
+                parent.relationship_label = "Cha/mẹ nuôi"
+        else:
+            parent.relationship_label = ""
+        parents.append(parent)
+
+    child_links = list(
+        person.child_links.filter(child__deleted_at__isnull=True).select_related("child")
     )
+    child_links.sort(key=lambda link: _birth_order(link.child))
+    children = []
+    for link in child_links:
+        child = link.child
+        child.relationship_is_adoptive = (
+            link.relationship_type == ParentChild.RelationshipType.ADOPTIVE
+        )
+        child.relationship_label = "Con nuôi" if child.relationship_is_adoptive else ""
+        children.append(child)
     marriages = Marriage.objects.filter(spouse_one=person) | Marriage.objects.filter(spouse_two=person)
     spouse_relations = [
         (marriage, marriage.other_spouse(person))
@@ -99,7 +126,7 @@ def family_chart_data(root):
         return []
     parent_links = list(
         ParentChild.objects.filter(parent_id__in=people, child_id__in=people).values_list(
-            "parent_id", "child_id"
+            "parent_id", "child_id", "relationship_type"
         )
     )
     marriage_links = list(
@@ -108,7 +135,7 @@ def family_chart_data(root):
         )
     )
     all_children = {}
-    for parent_id, child_id in parent_links:
+    for parent_id, child_id, _ in parent_links:
         all_children.setdefault(parent_id, []).append(child_id)
     for child_ids in all_children.values():
         child_ids.sort(key=lambda child_id: _birth_order(people[child_id]))
@@ -153,10 +180,14 @@ def family_chart_data(root):
 
     parents_by_child = {}
     children_by_parent = {}
-    for parent_id, child_id in parent_links:
+    parent_types_by_child = {}
+    child_types_by_parent = {}
+    for parent_id, child_id, relationship_type in parent_links:
         if parent_id in included_ids and child_id in included_ids:
             parents_by_child.setdefault(child_id, []).append(str(parent_id))
             children_by_parent.setdefault(parent_id, []).append(str(child_id))
+            parent_types_by_child.setdefault(child_id, {})[str(parent_id)] = relationship_type
+            child_types_by_parent.setdefault(parent_id, {})[str(child_id)] = relationship_type
     people_by_string_id = {str(person_id): person for person_id, person in people.items()}
     for parent_id, child_ids in children_by_parent.items():
         child_ids.sort(key=lambda child_id: _birth_order(people_by_string_id[child_id]))
@@ -190,6 +221,7 @@ def family_chart_data(root):
     for person_id in included_order:
         person = people[person_id]
         gender = "F" if person.gender == Person.Gender.FEMALE else "M"
+        parent_relationship_types = parent_types_by_child.get(person_id, {})
         data.append(
             {
                 "id": str(person.pk),
@@ -200,6 +232,10 @@ def family_chart_data(root):
                     "birth year": person.birth_year,
                     "wife order": wife_orders.get(person_id),
                     "wife label": wife_labels.get(person_id, ""),
+                    "adopted": ParentChild.RelationshipType.ADOPTIVE
+                    in parent_relationship_types.values(),
+                    "parent relationship types": parent_relationship_types,
+                    "child relationship types": child_types_by_parent.get(person_id, {}),
                 },
                 "rels": {
                     "parents": parents_by_child.get(person.pk, []),

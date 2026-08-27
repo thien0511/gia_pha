@@ -15,15 +15,16 @@
     <section class="family-chart-panel" aria-labelledby="familyChartHeading">
       <h2 id="familyChartHeading">Toàn bộ cây</h2>
       <p class="secondary-text">Chạm một lần để đưa người đó về giữa. Chạm lại để mở hồ sơ.</p>
+      {% if has_adoptive_relationships %}<p class="tree-legend"><span class="relationship-badge">Con nuôi</span><span class="adoptive-line-sample" aria-hidden="true"></span> Đường nét đứt biểu thị quan hệ nhận nuôi.</p>{% endif %}
       <div id="FamilyChart" class="f3 family-chart-canvas" data-focus-id="{{ focus.pk }}" data-profile-url="{% url 'genealogy:person_profile' focus.pk %}"></div>
       <p id="familyChartStatus" class="tree-help" aria-live="polite">Đang tải cây tương tác…</p>
     </section>
     <h2 class="nearby-heading">Quan hệ gần</h2>
     <section id="nearbyRelationships" class="focus-tree" aria-label="Quan hệ quanh {{ focus.full_name }}">
       <div class="focus-tree-inner" id="focusTreeInner">
-        {% if parents %}<p class="generation-label">Cha mẹ</p><div class="tree-row">{% for person in parents %}<a class="tree-person" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div><div class="tree-line"></div>{% endif %}
+        {% if parents %}<p class="generation-label">Cha mẹ</p><div class="tree-row">{% for person in parents %}<a class="tree-person" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{% if person.relationship_label %}{{ person.relationship_label }} · {% endif %}{{ person.lifespan }}</small></a>{% endfor %}</div><div class="tree-line"></div>{% endif %}
         <p class="generation-label">Đang chọn</p><div class="tree-row"><a class="tree-person selected" href="{% url 'genealogy:person_profile' focus.pk %}"><span class="avatar">{{ focus.initials }}</span><strong>{{ focus.full_name }}</strong><small>{% if focus.wife_rank_label %}{{ focus.wife_rank_label }} · {% endif %}{{ focus.lifespan }}</small></a>{% for person in spouses %}<span class="marriage-line"></span><a class="tree-person spouse" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{% if person.wife_rank_label %}{{ person.wife_rank_label }} · {% endif %}{{ person.lifespan }}</small></a>{% endfor %}</div>
-        {% if children %}<div class="tree-line"></div><p class="generation-label">Con cái</p><div class="tree-row tree-children">{% for person in children %}<a class="tree-person" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div>{% endif %}
+        {% if children %}<div class="tree-line"></div><p class="generation-label">Con cái</p><div class="tree-row tree-children">{% for person in children %}<a class="tree-person" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{% if person.relationship_label %}{{ person.relationship_label }} · {% endif %}{{ person.lifespan }}</small></a>{% endfor %}</div>{% endif %}
       </div>
     </section>
     <p class="tree-help">Chạm vào một người để đặt họ làm trung tâm. Chạm lại người đang chọn để mở hồ sơ.</p>
@@ -34,5 +35,5 @@
   {{ chart_data|json_script:"familyChartData" }}
   <script src="{% static 'vendor/family-chart/d3.min.js' %}"></script>
   <script src="{% static 'vendor/family-chart/family-chart.min.js' %}"></script>
-  <script src="{% static 'js/family-tree.js' %}?v=8"></script>
+  <script src="{% static 'js/family-tree.js' %}?v=9"></script>
 {% endblock %}

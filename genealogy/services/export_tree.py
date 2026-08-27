@@ -56,24 +56,59 @@ def _tree_rows(root):
     rows = []
     seen = set()
 
-    def walk(person, depth, parent_index=None):
+    def walk(person, depth, parent_index=None, relationship_type=None):
         if person.pk in seen or person.deleted_at is not None:
             return
         seen.add(person.pk)
         spouses = _spouse_names(person)
         label = person.full_name
+        if relationship_type == ParentChild.RelationshipType.ADOPTIVE:
+            label += "  (Con nuôi)"
         if spouses:
             label += "  —  " + " / ".join(spouses)
         index = len(rows)
-        rows.append({"person": person, "depth": depth, "parent_index": parent_index, "label": label})
+        rows.append({
+            "person": person,
+            "depth": depth,
+            "parent_index": parent_index,
+            "relationship_type": relationship_type,
+            "label": label,
+        })
         links = ParentChild.objects.filter(
             parent=person, child__deleted_at__isnull=True, child__is_clan_member=True
         ).select_related("child").order_by("child__birth_year", "child__full_name")
         for link in links:
-            walk(link.child, depth + 1, index)
+            walk(link.child, depth + 1, index, link.relationship_type)
 
     walk(root, 0)
     return rows
+
+
+def _draw_connector_segment(draw, start, end, *, dashed=False):
+    if not dashed:
+        draw.line((*start, *end), fill=CONNECTOR, width=3)
+        return
+    x1, y1 = start
+    x2, y2 = end
+    length = abs(x2 - x1) + abs(y2 - y1)
+    if not length:
+        return
+    dx = (x2 - x1) / length
+    dy = (y2 - y1) / length
+    offset = 0
+    while offset < length:
+        dash_end = min(offset + 10, length)
+        draw.line(
+            (
+                x1 + dx * offset,
+                y1 + dy * offset,
+                x1 + dx * dash_end,
+                y1 + dy * dash_end,
+            ),
+            fill=CONNECTOR,
+            width=3,
+        )
+        offset += 17
 
 
 def _wrap_text(draw, text, font, max_width):
@@ -140,10 +175,22 @@ def build_tree_png(root, clan_name):
             parent = rows[row["parent_index"]]
             parent_x, parent_y = parent["x"], parent["y"]
             joint_x = max(42, x - 30)
-            draw.line((parent_x + 22, parent_y + parent["card_height"], parent_x + 22, y - 8), fill=CONNECTOR, width=3)
-            draw.line((parent_x + 22, y - 8, joint_x, y - 8), fill=CONNECTOR, width=3)
-            draw.line((joint_x, y - 8, joint_x, y + card_height // 2), fill=CONNECTOR, width=3)
-            draw.line((joint_x, y + card_height // 2, x, y + card_height // 2), fill=CONNECTOR, width=3)
+            dashed = row["relationship_type"] == ParentChild.RelationshipType.ADOPTIVE
+            _draw_connector_segment(
+                draw,
+                (parent_x + 22, parent_y + parent["card_height"]),
+                (parent_x + 22, y - 8),
+                dashed=dashed,
+            )
+            _draw_connector_segment(
+                draw, (parent_x + 22, y - 8), (joint_x, y - 8), dashed=dashed
+            )
+            _draw_connector_segment(
+                draw, (joint_x, y - 8), (joint_x, y + card_height // 2), dashed=dashed
+            )
+            _draw_connector_segment(
+                draw, (joint_x, y + card_height // 2), (x, y + card_height // 2), dashed=dashed
+            )
 
         card_right = width - 70
         draw.rounded_rectangle((x, y, card_right, y + card_height), radius=12, fill=SURFACE, outline=BORDER, width=2)

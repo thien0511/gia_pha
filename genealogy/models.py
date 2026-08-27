@@ -195,8 +195,18 @@ class Person(models.Model):
 
 
 class ParentChild(models.Model):
+    class RelationshipType(models.TextChoices):
+        BIOLOGICAL = "biological", "Con ruột"
+        ADOPTIVE = "adoptive", "Con nuôi"
+
     parent = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="child_links")
     child = models.ForeignKey(Person, on_delete=models.CASCADE, related_name="parent_links")
+    relationship_type = models.CharField(
+        "Loại quan hệ",
+        max_length=10,
+        choices=RelationshipType.choices,
+        default=RelationshipType.BIOLOGICAL,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -233,7 +243,7 @@ class ParentChild(models.Model):
         return super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.parent} → {self.child}"
+        return f"{self.parent} → {self.child} ({self.get_relationship_type_display()})"
 
 
 class Marriage(models.Model):

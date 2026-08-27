@@ -27,7 +27,13 @@ class PersonAdmin(admin.ModelAdmin):
     search_fields = ("full_name", "familiar_name", "hometown")
 
 
-admin.site.register(ParentChild)
+@admin.register(ParentChild)
+class ParentChildAdmin(admin.ModelAdmin):
+    list_display = ("parent", "child", "relationship_type")
+    list_filter = ("relationship_type",)
+    search_fields = ("parent__full_name", "child__full_name")
+
+
 @admin.register(Marriage)
 class MarriageAdmin(admin.ModelAdmin):
     list_display = ("spouse_one", "spouse_two", "wife_order", "start_year", "end_year")

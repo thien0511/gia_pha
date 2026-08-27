@@ -11,6 +11,9 @@
   if(!data.length){status.textContent="Chưa có dữ liệu cây.";return;}
   var selectedId=container.dataset.focusId||data[0].id;
   try{
+    var CARD_X_SPACING=165;
+    var CARD_Y_SPACING=170;
+    var SPOUSE_X_SPACING=135;
     function compareChildrenByBirthYear(first,second){
       var firstYear=first.data["birth year"];
       var secondYear=second.data["birth year"];
@@ -59,9 +62,17 @@
           var gap=route.childPosition.y-route.motherPosition.y;
           var laneY=mothers.length===1
             ?route.motherPosition.y+gap/2
-            :route.motherPosition.y+gap*(0.35+(0.3*motherIndex/(mothers.length-1)));
+            :route.motherPosition.y+gap*(0.3+(0.2*motherIndex/(mothers.length-1)));
           route.laneY=Math.round(laneY*1000)/1000;
         });
+      });
+    }
+    function compactSpouseGroups(treeNodes){
+      treeNodes.filter(function(person){return person.spouses&&person.spouses.length;}).forEach(function(person){
+        var family=[person].concat(person.spouses).sort(function(first,second){return first.x-second.x;});
+        var center=family.reduce(function(total,member){return total+member.x;},0)/family.length;
+        var firstX=center-(SPOUSE_X_SPACING*(family.length-1)/2);
+        family.forEach(function(member,index){member.x=firstX+SPOUSE_X_SPACING*index;});
       });
     }
     function routeChildLinksToMothers(){
@@ -185,7 +196,13 @@
       }
       nearbySection.setAttribute("aria-label","Quan hệ quanh "+person.data["full name"]);
     }
-    var chart=window.f3.createChart("#FamilyChart",data).setTransitionTime(350).setSingleParentEmptyCard(false).setSortChildrenFunction(compareChildrenByBirthYear);
+    var chart=window.f3.createChart("#FamilyChart",data)
+      .setTransitionTime(350)
+      .setCardXSpacing(CARD_X_SPACING)
+      .setCardYSpacing(CARD_Y_SPACING)
+      .setSingleParentEmptyCard(false)
+      .setSortChildrenFunction(compareChildrenByBirthYear);
+    chart.setBeforeUpdate(function(){compactSpouseGroups(chart.store.getTree().data);});
     var cards=chart.setCardHtml().setCardDisplay([
       ["full name"],
       function(person){return (person.data["wife label"]?person.data["wife label"]+" · ":"")+person.data.birthday;}

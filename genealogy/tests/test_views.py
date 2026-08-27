@@ -27,6 +27,45 @@ class ViewTests(TestCase):
         response = self.client.get(reverse("genealogy:person_search"), {"q": "Nguyen Van Minh"})
         self.assertContains(response, "Nguyễn Văn Minh")
 
+    def test_tree_from_home_focuses_root_person_instead_of_linked_person(self):
+        root = Person.objects.create(
+            full_name="Nguyễn Văn Thủy Tổ",
+            gender=Person.Gender.MALE,
+            birth_year=1900,
+        )
+        settings = ClanSettings.load()
+        settings.root_person = root
+        settings.save(update_fields=["root_person"])
+        self.login()
+
+        home_response = self.client.get(reverse("genealogy:home"))
+        self.assertContains(
+            home_response,
+            f'<a class="action-tile" href="{reverse("genealogy:tree")}">',
+        )
+
+        tree_response = self.client.get(reverse("genealogy:tree"))
+        self.assertEqual(tree_response.context["focus"], root)
+        self.assertContains(tree_response, f'data-focus-id="{root.pk}"')
+        self.assertContains(
+            tree_response,
+            '<p id="treeFocusLabel" class="secondary-text" aria-live="polite">'
+            'Đang xem quanh <span id="treeFocusName">Nguyễn Văn Thủy Tổ</span>'
+            "</p>",
+            html=True,
+        )
+        self.assertContains(
+            tree_response,
+            '<section id="nearbyRelationships" class="focus-tree" '
+            'aria-label="Quan hệ quanh Nguyễn Văn Thủy Tổ">',
+        )
+
+        focused_response = self.client.get(
+            reverse("genealogy:tree"),
+            {"focus": self.father.pk},
+        )
+        self.assertEqual(focused_response.context["focus"], self.father)
+
     def test_login_next_parameter_cannot_redirect_outside_application(self):
         response = self.client.post(
             reverse("genealogy:login") + "?next=https://example.invalid/steal",
@@ -116,6 +155,39 @@ class ViewTests(TestCase):
         response = self.client.post(reverse("genealogy:set_root_person", args=[parent.pk]))
         self.assertRedirects(response, reverse("genealogy:person_profile", args=[parent.pk]))
         self.assertEqual(ClanSettings.load().root_person, parent)
+
+    def test_root_selection_button_is_disabled_only_for_current_root(self):
+        settings = ClanSettings.load()
+        settings.root_person = self.father
+        settings.save(update_fields=["root_person"])
+        other_member = Person.objects.create(
+            full_name="Nguyễn Văn Thành Viên",
+            gender=Person.Gender.MALE,
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.get(
+            reverse("genealogy:person_profile", args=[self.father.pk])
+        )
+        self.assertTrue(response.context["is_root_person"])
+        self.assertContains(
+            response,
+            '<button class="secondary-button" type="submit" disabled '
+            'aria-disabled="true" title="Người này đang là thủy tổ">'
+            "Chọn làm thủy tổ</button>",
+            html=True,
+        )
+
+        response = self.client.get(
+            reverse("genealogy:person_profile", args=[other_member.pk])
+        )
+        self.assertFalse(response.context["is_root_person"])
+        self.assertContains(
+            response,
+            '<button class="secondary-button" type="submit">'
+            "Chọn làm thủy tổ</button>",
+            html=True,
+        )
 
     def test_member_can_export_tree_as_valid_png(self):
         settings = ClanSettings.load()

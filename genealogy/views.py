@@ -131,10 +131,15 @@ def person_search(request):
 @login_required
 def person_profile(request, person_id):
     person = get_object_or_404(active_people(), pk=person_id)
+    is_root_person = ClanSettings.load().root_person_id == person.pk
     return render(
         request,
         "genealogy/profile.html",
-        {"person": person, **relationships_for(person)},
+        {
+            "person": person,
+            "is_root_person": is_root_person,
+            **relationships_for(person),
+        },
     )
 
 
@@ -145,7 +150,7 @@ def family_tree(request):
     focus_id = request.GET.get("focus")
     focus = active_people().filter(pk=focus_id).first() if focus_id else None
     if not focus:
-        focus = request.user.linked_person or settings.root_person or active_people().first()
+        focus = settings.root_person or request.user.linked_person or active_people().first()
     context = {
         "clan_settings": settings,
         "focus": focus,

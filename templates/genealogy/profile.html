@@ -14,5 +14,15 @@
     <section class="info-panel"><h2>Thông tin</h2><dl><div><dt>Quê quán</dt><dd>{{ person.hometown|default:"Chưa có dữ liệu" }}</dd></div><div><dt>Nơi ở</dt><dd>{{ person.residence|default:"Chưa có dữ liệu" }}</dd></div><div><dt>Ngày giỗ</dt><dd>{% if person.memorial_day %}{{ person.memorial_day }}/{{ person.memorial_month }} {{ person.get_memorial_calendar_display|lower }}{% else %}Không có{% endif %}</dd></div></dl></section>
     <section class="info-panel"><h2>Quan hệ gia đình</h2><dl><div><dt>Cha mẹ</dt><dd>{% for item in parents %}<a href="{% url 'genealogy:person_profile' item.pk %}">{{ item.full_name }}</a>{% if not forloop.last %} · {% endif %}{% empty %}Chưa có dữ liệu{% endfor %}</dd></div><div><dt>Vợ/chồng</dt><dd>{% for item in spouses %}<a href="{% url 'genealogy:person_profile' item.pk %}">{{ item.full_name }}</a>{% if not forloop.last %} · {% endif %}{% empty %}Chưa có dữ liệu{% endfor %}</dd></div><div><dt>Con cái</dt><dd>{% for item in children %}<a href="{% url 'genealogy:person_profile' item.pk %}">{{ item.full_name }}</a>{% if not forloop.last %} · {% endif %}{% empty %}Chưa có dữ liệu{% endfor %}</dd></div></dl></section>
   </div>
-  {% if user.is_family_admin %}<div class="admin-profile-actions">{% if person.is_clan_member %}<form method="post" action="{% url 'genealogy:set_root_person' person.pk %}">{% csrf_token %}<button class="secondary-button" type="submit">Chọn làm thủy tổ</button></form>{% endif %}<p class="danger-zone"><a href="{% url 'genealogy:delete_person' person.pk %}">Chuyển hồ sơ này vào thùng rác</a></p></div>{% endif %}
+  {% if user.is_family_admin %}
+    <div class="admin-profile-actions">
+      {% if person.is_clan_member %}
+        <form method="post" action="{% url 'genealogy:set_root_person' person.pk %}">
+          {% csrf_token %}
+          <button class="secondary-button" type="submit"{% if is_root_person %} disabled aria-disabled="true" title="Người này đang là thủy tổ"{% endif %}>Chọn làm thủy tổ</button>
+        </form>
+      {% endif %}
+      <p class="danger-zone"><a href="{% url 'genealogy:delete_person' person.pk %}">Chuyển hồ sơ này vào thùng rác</a></p>
+    </div>
+  {% endif %}
 {% endblock %}

@@ -4,7 +4,7 @@
 {% block bar_title %}Cây gia phả{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'vendor/family-chart/family-chart.css' %}">{% endblock %}
 {% block content %}
-  <header class="page-heading"><p class="eyebrow">Nhánh thủy tổ {% if clan_settings.root_person %}{{ clan_settings.root_person.full_name }}{% endif %}</p><h1>Cây gia phả</h1>{% if focus %}<p class="secondary-text">Đang xem quanh {{ focus.full_name }}</p>{% endif %}</header>
+  <header class="page-heading"><p class="eyebrow">Nhánh thủy tổ {% if clan_settings.root_person %}{{ clan_settings.root_person.full_name }}{% endif %}</p><h1>Cây gia phả</h1>{% if focus %}<p id="treeFocusLabel" class="secondary-text" aria-live="polite">Đang xem quanh <span id="treeFocusName">{{ focus.full_name }}</span></p>{% endif %}</header>
   {% if focus %}
     <div class="button-row tree-export-actions"><a class="secondary-button" href="{% url 'genealogy:export_tree_png' %}">Tải ảnh toàn cây</a>{% if focus != clan_settings.root_person %}<a class="secondary-button" href="{% url 'genealogy:export_tree_png' %}?focus={{ focus.pk }}">Tải ảnh nhánh này</a>{% endif %}</div>
     <div class="tree-toolbar" aria-label="Điều khiển cây gia phả">
@@ -19,7 +19,7 @@
       <p id="familyChartStatus" class="tree-help" aria-live="polite">Đang tải cây tương tác…</p>
     </section>
     <h2 class="nearby-heading">Quan hệ gần</h2>
-    <section class="focus-tree" aria-label="Quan hệ quanh {{ focus.full_name }}">
+    <section id="nearbyRelationships" class="focus-tree" aria-label="Quan hệ quanh {{ focus.full_name }}">
       <div class="focus-tree-inner" id="focusTreeInner">
         {% if parents %}<p class="generation-label">Cha mẹ</p><div class="tree-row">{% for person in parents %}<a class="tree-person" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div><div class="tree-line"></div>{% endif %}
         <p class="generation-label">Đang chọn</p><div class="tree-row"><a class="tree-person selected" href="{% url 'genealogy:person_profile' focus.pk %}"><span class="avatar">{{ focus.initials }}</span><strong>{{ focus.full_name }}</strong><small>{{ focus.lifespan }}</small></a>{% for person in spouses %}<span class="marriage-line"></span><a class="tree-person spouse" href="?focus={{ person.pk }}"><span class="avatar">{{ person.initials }}</span><strong>{{ person.full_name }}</strong><small>{{ person.lifespan }}</small></a>{% endfor %}</div>

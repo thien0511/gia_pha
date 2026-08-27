@@ -28,6 +28,11 @@ urlpatterns = [
     path("admin-family/accounts/<int:account_id>/toggle/", views.account_toggle_active, name="account_toggle_active"),
     path("admin-family/accounts/<int:account_id>/unlock/", views.account_unlock_attempts, name="account_unlock_attempts"),
     path("admin-family/<uuid:person_id>/add-relative/", views.add_relative, name="add_relative"),
+    path(
+        "admin-family/<uuid:person_id>/link-existing/",
+        views.link_existing_person,
+        name="link_existing_person",
+    ),
     path("admin-family/<uuid:person_id>/set-root/", views.set_root_person, name="set_root_person"),
     path("tree/export.png", views.export_tree_png, name="export_tree_png"),
     path("qa/responsive/", views.responsive_qa, name="responsive_qa"),

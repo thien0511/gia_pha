@@ -22,6 +22,7 @@ from .forms import (
     AddChildForm,
     AddRelativeForm,
     BackupUploadForm,
+    LinkExistingPersonForm,
     LoginForm,
     PersonForm,
     ResetPinForm,
@@ -459,6 +460,27 @@ def add_relative(request, person_id):
         )
         return redirect("genealogy:person_profile", person_id=relative.pk)
     return render(request, "genealogy/add_relative.html", {"form": form, "person": focus_person})
+
+
+@family_admin_required
+def link_existing_person(request, person_id):
+    focus_person = get_object_or_404(active_people(), pk=person_id)
+    form = LinkExistingPersonForm(request.POST or None, focus_person=focus_person)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            related_person = form.save()
+        relation = form.cleaned_data["relation_type"]
+        relation_label = dict(LinkExistingPersonForm.RelationType.choices)[relation].lower()
+        messages.success(
+            request,
+            f"Đã liên kết {related_person.full_name} là {relation_label} của {focus_person.full_name}.",
+        )
+        return redirect("genealogy:person_profile", person_id=focus_person.pk)
+    return render(
+        request,
+        "genealogy/link_existing_person.html",
+        {"form": form, "person": focus_person},
+    )
 
 
 @family_admin_required

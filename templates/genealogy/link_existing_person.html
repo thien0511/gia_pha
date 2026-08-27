@@ -1,0 +1,23 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Liên kết người đã có{% endblock %}
+{% block bar_title %}Liên kết người thân{% endblock %}
+{% block content %}
+  <header class="page-heading">
+    <p class="eyebrow">Hồ sơ hiện tại: {{ person.full_name }}</p>
+    <h1>Liên kết người đã có</h1>
+    <p class="secondary-text">Chọn một hồ sơ đang có trong gia phả và xác định quan hệ với {{ person.full_name }}.</p>
+  </header>
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+      <div class="field-group">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<span class="secondary-text">{{ field.help_text }}</span>{% endif %}
+        {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    {% endfor %}
+    <button class="primary-button full-button" type="submit">Tạo liên kết</button>
+  </form>
+{% endblock %}

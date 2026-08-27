@@ -3,5 +3,6 @@
 {% block bar_title %}Thêm người thân{% endblock %}
 {% block content %}
   <header class="page-heading"><p class="eyebrow">Hồ sơ hiện tại: {{ person.full_name }}</p><h1>Thêm người thân</h1><p class="secondary-text">Dùng cho cha/mẹ, vợ/chồng hoặc anh/chị/em. Để thêm con, hãy dùng nút “Thêm con” trên hồ sơ.</p></header>
+  <div class="message message-info">Người thân đã có hồ sơ? <a href="{% url 'genealogy:link_existing_person' person.pk %}">Liên kết với người đã có</a> để tránh tạo trùng.</div>
   <form method="post" class="form-stack">{% csrf_token %}{% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}{% for field in form %}<div class="field-group{% if field.field.widget.input_type == 'checkbox' %} checkbox-field{% endif %}"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}</div>{% endfor %}<button class="primary-button full-button" type="submit">Thêm người thân</button></form>
 {% endblock %}

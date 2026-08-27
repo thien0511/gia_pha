@@ -156,6 +156,85 @@ class ViewTests(TestCase):
         self.assertRedirects(response, reverse("genealogy:person_profile", args=[parent.pk]))
         self.assertEqual(ClanSettings.load().root_person, parent)
 
+    def test_admin_can_link_two_existing_people_as_spouses(self):
+        hung = Person.objects.create(full_name="Nguyễn Văn Hùng", gender=Person.Gender.MALE)
+        thoa = Person.objects.create(full_name="Phạm Thị Thoa", gender=Person.Gender.FEMALE)
+        child = Person.objects.create(full_name="Nguyễn Văn Con", gender=Person.Gender.MALE)
+        ParentChild.objects.create(parent=hung, child=child)
+        ParentChild.objects.create(parent=thoa, child=child)
+        people_count = Person.objects.count()
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse("genealogy:link_existing_person", args=[hung.pk]),
+            {"relation_type": "spouse", "related_person": thoa.pk},
+        )
+
+        self.assertRedirects(response, reverse("genealogy:person_profile", args=[hung.pk]))
+        self.assertTrue(Marriage.objects.filter(spouse_one=hung, spouse_two=thoa).exists())
+        self.assertEqual(Person.objects.count(), people_count)
+
+        duplicate_response = self.client.post(
+            reverse("genealogy:link_existing_person", args=[thoa.pk]),
+            {"relation_type": "spouse", "related_person": hung.pk},
+        )
+        self.assertEqual(duplicate_response.status_code, 200)
+        self.assertContains(duplicate_response, "Hai người này đã có quan hệ vợ/chồng.")
+        self.assertEqual(Marriage.objects.count(), 1)
+
+    def test_admin_can_link_existing_parent_and_sibling(self):
+        parent = Person.objects.create(full_name="Nguyễn Văn Ông", gender=Person.Gender.MALE)
+        sibling = Person.objects.create(full_name="Nguyễn Văn Em", gender=Person.Gender.MALE)
+        child = Person.objects.create(full_name="Nguyễn Văn Con", gender=Person.Gender.MALE)
+        self.login(phone="0987000000", pin="654321")
+
+        parent_response = self.client.post(
+            reverse("genealogy:link_existing_person", args=[self.father.pk]),
+            {"relation_type": "parent", "related_person": parent.pk},
+        )
+        self.assertRedirects(
+            parent_response,
+            reverse("genealogy:person_profile", args=[self.father.pk]),
+        )
+        self.assertTrue(ParentChild.objects.filter(parent=parent, child=self.father).exists())
+
+        sibling_response = self.client.post(
+            reverse("genealogy:link_existing_person", args=[self.father.pk]),
+            {"relation_type": "sibling", "related_person": sibling.pk},
+        )
+        self.assertRedirects(
+            sibling_response,
+            reverse("genealogy:person_profile", args=[self.father.pk]),
+        )
+        self.assertTrue(ParentChild.objects.filter(parent=parent, child=sibling).exists())
+
+        child_response = self.client.post(
+            reverse("genealogy:link_existing_person", args=[self.father.pk]),
+            {"relation_type": "child", "related_person": child.pk},
+        )
+        self.assertRedirects(
+            child_response,
+            reverse("genealogy:person_profile", args=[self.father.pk]),
+        )
+        self.assertTrue(ParentChild.objects.filter(parent=self.father, child=child).exists())
+
+    def test_link_existing_person_is_admin_only_and_excludes_current_person(self):
+        other = Person.objects.create(full_name="Nguyễn Văn Khác")
+        self.login()
+        denied_response = self.client.get(
+            reverse("genealogy:link_existing_person", args=[self.father.pk])
+        )
+        self.assertRedirects(denied_response, reverse("genealogy:home"))
+
+        self.client.logout()
+        self.login(phone="0987000000", pin="654321")
+        response = self.client.get(
+            reverse("genealogy:link_existing_person", args=[self.father.pk])
+        )
+        queryset = response.context["form"].fields["related_person"].queryset
+        self.assertNotIn(self.father, queryset)
+        self.assertIn(other, queryset)
+
     def test_root_selection_button_is_disabled_only_for_current_root(self):
         settings = ClanSettings.load()
         settings.root_person = self.father

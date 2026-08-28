@@ -75,7 +75,7 @@ Mỗi tuần:
 - kiểm tra máy chủ còn đủ dung lượng;
 - xác nhận điện thoại trong cùng Wi-Fi vẫn truy cập được.
 
-Sau thay đổi lớn, tải ảnh cây từ màn hình **Cây gia phả** để rà soát nhanh tên và các nhánh.
+Sau thay đổi lớn, tải ảnh cây hoặc PDF sơ đồ đang xem từ màn hình **Cây gia phả** để rà soát nhanh tên, các nhánh và bố cục trước khi in.
 
 Trước lần sử dụng chính thức hoặc sau khi nâng cấp, đóng các thao tác quản trị đang mở rồi chạy:
 

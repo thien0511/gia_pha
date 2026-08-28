@@ -32,7 +32,7 @@ from .forms import (
 from .models import Account, ClanSettings, Marriage, ParentChild, Person
 from .services.calendar import upcoming_anniversaries
 from .services.backup import BackupError, create_backup_bytes, inspect_backup, restore_backup
-from .services.export_tree import build_tree_png
+from .services.export_tree import build_tree_pdf_from_png, build_tree_png
 from .services.tree import active_people, descendant_generations, family_chart_data, relationships_for
 
 
@@ -574,6 +574,29 @@ def export_tree_png(request):
     filename = f"cay-gia-pha-{str(root.pk)[:8]}.png"
     response = HttpResponse(payload, content_type="image/png")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required
+def export_tree_pdf(request):
+    if request.method != "POST":
+        raise Http404
+    uploaded = request.FILES.get("tree_image")
+    if not uploaded:
+        return HttpResponse("Thiếu ảnh sơ đồ để xuất PDF.", status=400)
+    try:
+        render_dpi = float(request.POST.get("render_dpi", "144"))
+        payload = build_tree_pdf_from_png(uploaded.read(), resolution=render_dpi)
+    except (TypeError, ValueError) as exc:
+        return HttpResponse(str(exc), status=400)
+
+    focus_id = request.POST.get("focus", "")
+    try:
+        suffix = str(uuid.UUID(focus_id))[:8]
+    except (AttributeError, ValueError):
+        suffix = timezone.now().strftime("%Y%m%d")
+    response = HttpResponse(payload, content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="cay-gia-pha-{suffix}.pdf"'
     return response
 
 

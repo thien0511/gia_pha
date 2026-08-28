@@ -5,6 +5,7 @@
   var status=document.getElementById("familyChartStatus");
   var focusName=document.getElementById("treeFocusName");
   var branchExportLink=document.getElementById("treeBranchExportLink");
+  var pdfExportButton=document.getElementById("treePdfExportButton");
   var nearbySection=document.getElementById("nearbyRelationships");
   var nearbyInner=document.getElementById("focusTreeInner");
   if(!container||!dataElement||!window.f3){if(status){status.textContent="Không tải được cây tương tác. Quan hệ gần vẫn dùng được bên dưới.";}return;}
@@ -43,7 +44,7 @@
     function isSamePoint(first,second){
       return Math.abs(first.x-second.x)<0.5&&Math.abs(first.y-second.y)<0.5;
     }
-    function assignMotherLanes(routes){
+    function assignMotherLanes(routes,cards){
       var routesByGeneration={};
       routes.forEach(function(route){
         var key=route.motherPosition.y+":"+route.childPosition.y;
@@ -60,10 +61,14 @@
         mothers.sort(function(first,second){return first.x-second.x;});
         generationRoutes.forEach(function(route){
           var motherIndex=mothers.findIndex(function(mother){return mother.id===route.mother.id;});
-          var gap=route.childPosition.y-route.motherPosition.y;
-          var laneY=mothers.length===1
-            ?route.motherPosition.y+gap/2
-            :route.motherPosition.y+gap*(0.3+(0.2*motherIndex/(mothers.length-1)));
+          var upperBottom=Math.max.apply(null,cards.filter(function(card){
+            return Math.abs(card.center.y-route.motherPosition.y)<0.5;
+          }).map(function(card){return card.center.y+card.height/2;}));
+          var lowerTop=Math.min.apply(null,cards.filter(function(card){
+            return Math.abs(card.center.y-route.childPosition.y)<0.5;
+          }).map(function(card){return card.center.y-card.height/2;}));
+          var laneRatio=mothers.length===1?0.5:(0.3+(0.2*motherIndex/(mothers.length-1)));
+          var laneY=upperBottom+(lowerTop-upperBottom)*laneRatio;
           route.laneY=Math.round(laneY*1000)/1000;
         });
       });
@@ -77,31 +82,46 @@
       });
     }
     function routeChildLinksToMothers(){
-      var cardPositions={};
+      var cards=[];
+      var cardsById={};
       window.d3.select(container).selectAll(".card_cont").each(function(datum){
         var position=cardPosition(this);
-        if(position){cardPositions[datum.data.id]=position;}
+        var card=this.querySelector(".card-inner");
+        if(!position||!card){return;}
+        var metrics={
+          id:datum.data.id,
+          center:position,
+          width:card.offsetWidth,
+          height:card.offsetHeight
+        };
+        cards.push(metrics);
+        cardsById[metrics.id]=metrics;
       });
       var paths=Array.from(container.querySelectorAll(".links_view path.link"));
-      paths.forEach(function(path){
-        delete path.dataset.childId;
-        delete path.dataset.connectedTo;
-        delete path.dataset.motherLane;
-      });
       var routes=[];
       data.forEach(function(child){
-        var mother=(child.rels.parents||[]).map(function(id){return peopleById[id];}).find(function(parent){
+        var parents=(child.rels.parents||[]).map(function(id){return peopleById[id];}).filter(Boolean);
+        var mother=parents.find(function(parent){
           return parent&&parent.data.gender==="F";
+        })||parents[0];
+        var childCard=cardsById[child.id];
+        var motherCard=mother&&cardsById[mother.id];
+        if(!childCard||!motherCard){return;}
+        routes.push({
+          child:child,
+          mother:mother,
+          childPosition:childCard.center,
+          motherPosition:motherCard.center,
+          childCard:childCard,
+          motherCard:motherCard
         });
-        var childPosition=cardPositions[child.id];
-        var motherPosition=mother&&cardPositions[mother.id];
-        if(!childPosition||!motherPosition){return;}
-        routes.push({child:child,mother:mother,childPosition:childPosition,motherPosition:motherPosition});
       });
-      assignMotherLanes(routes);
+      assignMotherLanes(routes,cards);
       var usedPaths=new Set();
       routes.forEach(function(route){
         var path=paths.find(function(candidate){
+          return !usedPaths.has(candidate)&&candidate.dataset.childId===route.child.id&&candidate.dataset.connectedTo===route.mother.id;
+        })||paths.find(function(candidate){
           if(usedPaths.has(candidate)){return false;}
           var endpoints=pathEndpoints(candidate);
           if(!endpoints){return false;}
@@ -113,15 +133,27 @@
         if(!path){return;}
         usedPaths.add(path);
         var endpoints=pathEndpoints(path);
-        var childAtStart=isSamePoint(endpoints.start,route.childPosition);
+        var childAtStart=path.dataset.childId===route.child.id
+          ?path.dataset.childAtStart==="true"
+          :isSamePoint(endpoints.start,route.childPosition);
+        var childEdge=route.childPosition.y-route.childCard.height/2;
+        var motherEdge=route.motherPosition.y+route.motherCard.height/2;
         path.setAttribute("d",childAtStart
-          ?"M"+route.childPosition.x+","+route.childPosition.y+"L"+route.childPosition.x+","+route.laneY+"L"+route.motherPosition.x+","+route.laneY+"L"+route.motherPosition.x+","+route.motherPosition.y
-          :"M"+route.motherPosition.x+","+route.motherPosition.y+"L"+route.motherPosition.x+","+route.laneY+"L"+route.childPosition.x+","+route.laneY+"L"+route.childPosition.x+","+route.childPosition.y
+          ?"M"+route.childPosition.x+","+childEdge+"L"+route.childPosition.x+","+route.laneY+"L"+route.motherPosition.x+","+route.laneY+"L"+route.motherPosition.x+","+motherEdge
+          :"M"+route.motherPosition.x+","+motherEdge+"L"+route.motherPosition.x+","+route.laneY+"L"+route.childPosition.x+","+route.laneY+"L"+route.childPosition.x+","+childEdge
         );
         path.dataset.childId=route.child.id;
         path.dataset.connectedTo=route.mother.id;
+        path.dataset.childAtStart=String(childAtStart);
         path.dataset.motherLane=String(route.laneY);
       });
+      paths.filter(function(path){return !usedPaths.has(path)&&path.dataset.childId;}).forEach(function(path){
+        delete path.dataset.childId;
+        delete path.dataset.connectedTo;
+        delete path.dataset.childAtStart;
+        delete path.dataset.motherLane;
+      });
+      container.classList.add("connectors-ready");
     }
     function scheduleMotherConnectors(){
       window.clearTimeout(connectorTimer);
@@ -226,13 +258,230 @@
       branchExportLink.href=branchExportLink.dataset.exportUrl+"?focus="+encodeURIComponent(id);
       branchExportLink.hidden=Boolean(container.dataset.rootId&&id===container.dataset.rootId);
     }
+    function inlineComputedStyles(source,clone){
+      var sourceNodes=[source].concat(Array.from(source.querySelectorAll("*")));
+      var cloneNodes=[clone].concat(Array.from(clone.querySelectorAll("*")));
+      sourceNodes.forEach(function(node,index){
+        if(!(node instanceof Element)||!cloneNodes[index]){return;}
+        var computed=window.getComputedStyle(node);
+        var cssText=Array.from(computed).map(function(property){
+          return property+":"+computed.getPropertyValue(property)+";";
+        }).join("");
+        cloneNodes[index].setAttribute("style",cssText);
+      });
+    }
+    function createSvgElement(name){
+      return document.createElementNS("http://www.w3.org/2000/svg",name);
+    }
+    function appendRoundedRect(group,rect,style,svgRect,cardScale){
+      var outlineWidth=(parseFloat(style.outlineWidth)||0)*cardScale;
+      if(outlineWidth>0&&style.outlineStyle!=="none"){
+        var outline=createSvgElement("rect");
+        outline.setAttribute("x",String(rect.left-svgRect.left-outlineWidth/2));
+        outline.setAttribute("y",String(rect.top-svgRect.top-outlineWidth/2));
+        outline.setAttribute("width",String(rect.width+outlineWidth));
+        outline.setAttribute("height",String(rect.height+outlineWidth));
+        outline.setAttribute("rx",String((parseFloat(style.borderRadius)||0)*cardScale+outlineWidth/2));
+        outline.setAttribute("fill","none");
+        outline.setAttribute("stroke",style.outlineColor);
+        outline.setAttribute("stroke-width",String(outlineWidth));
+        group.appendChild(outline);
+      }
+      var background=createSvgElement("rect");
+      background.setAttribute("x",String(rect.left-svgRect.left));
+      background.setAttribute("y",String(rect.top-svgRect.top));
+      background.setAttribute("width",String(rect.width));
+      background.setAttribute("height",String(rect.height));
+      background.setAttribute("rx",String((parseFloat(style.borderRadius)||0)*cardScale));
+      background.setAttribute("fill",style.backgroundColor);
+      background.setAttribute("stroke",style.borderColor);
+      background.setAttribute("stroke-width",String((parseFloat(style.borderWidth)||0)*cardScale));
+      group.appendChild(background);
+    }
+    function appendElementText(group,element,svgRect,cardScale){
+      var walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
+      var node;
+      while((node=walker.nextNode())){
+        var value=node.nodeValue||"";
+        var style=window.getComputedStyle(node.parentElement);
+        var runs=[];
+        for(var index=0;index<value.length;index+=1){
+          if(value.charAt(index)==="\n"){continue;}
+          var range=document.createRange();
+          range.setStart(node,index);
+          range.setEnd(node,index+1);
+          var rect=range.getBoundingClientRect();
+          if(!rect.width&&!rect.height){continue;}
+          var lineKey=Math.round(rect.top*2)/2;
+          var last=runs[runs.length-1];
+          if(!last||last.lineKey!==lineKey){
+            last={lineKey:lineKey,characters:[]};
+            runs.push(last);
+          }
+          last.characters.push({value:value.charAt(index),rect:rect});
+        }
+        runs.forEach(function(run){
+          var firstVisible=run.characters.find(function(character){return !/\s/.test(character.value);});
+          var textValue=run.characters.map(function(character){return character.value;}).join("").trim();
+          if(!firstVisible||!textValue){return;}
+          var fontSize=(parseFloat(style.fontSize)||16)*cardScale;
+          var lineHeight=(parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2||19.2)*cardScale;
+          var text=createSvgElement("text");
+          text.setAttribute("x",String(firstVisible.rect.left-svgRect.left));
+          text.setAttribute("y",String(firstVisible.rect.top-svgRect.top+(lineHeight-fontSize)/2+fontSize*0.82));
+          text.setAttribute("fill",style.color);
+          text.setAttribute("stroke","none");
+          text.setAttribute("font-family",style.fontFamily);
+          text.setAttribute("font-size",String(fontSize));
+          text.setAttribute("font-style",style.fontStyle);
+          text.setAttribute("font-weight",style.fontWeight);
+          text.textContent=textValue;
+          group.appendChild(text);
+        });
+      }
+    }
+    function appendSvgCards(svg,clone){
+      var svgRect=svg.getBoundingClientRect();
+      var cardsGroup=createSvgElement("g");
+      cardsGroup.setAttribute("class","exported_cards_view");
+      container.querySelectorAll(".card-inner").forEach(function(cardInner){
+        var cardGroup=createSvgElement("g");
+        var cardRect=cardInner.getBoundingClientRect();
+        var cardStyle=window.getComputedStyle(cardInner);
+        var cardScale=cardRect.width/(parseFloat(cardStyle.width)||cardRect.width);
+        appendRoundedRect(cardGroup,cardRect,cardStyle,svgRect,cardScale);
+        cardInner.querySelectorAll(".relationship-badge").forEach(function(badge){
+          appendRoundedRect(cardGroup,badge.getBoundingClientRect(),window.getComputedStyle(badge),svgRect,cardScale);
+        });
+        appendElementText(cardGroup,cardInner,svgRect,cardScale);
+        cardsGroup.appendChild(cardGroup);
+      });
+      clone.appendChild(cardsGroup);
+    }
+    function treeSnapshotBlob(){
+      var svg=container.querySelector("svg.main_svg");
+      if(!svg){return Promise.reject(new Error("Không tìm thấy sơ đồ để xuất."));}
+      var visibleNodes=Array.from(container.querySelectorAll(".card,.links_view path.link"));
+      if(!visibleNodes.length){return Promise.reject(new Error("Sơ đồ chưa hiển thị xong."));}
+      var svgRect=svg.getBoundingClientRect();
+      var bounds=visibleNodes.reduce(function(result,node){
+        var rect=node.getBoundingClientRect();
+        if(!rect.width&&!rect.height){return result;}
+        result.left=Math.min(result.left,rect.left-svgRect.left);
+        result.top=Math.min(result.top,rect.top-svgRect.top);
+        result.right=Math.max(result.right,rect.right-svgRect.left);
+        result.bottom=Math.max(result.bottom,rect.bottom-svgRect.top);
+        return result;
+      },{left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity});
+      if(!Number.isFinite(bounds.left)){return Promise.reject(new Error("Không đo được sơ đồ."));}
+
+      var padding=32;
+      var naturalWidth=Math.max(1,Math.ceil(bounds.right-bounds.left+padding*2));
+      var naturalHeight=Math.max(1,Math.ceil(bounds.bottom-bounds.top+padding*2));
+      var maxSide=12000;
+      var maxArea=48_000_000;
+      var scale=Math.min(4,maxSide/naturalWidth,maxSide/naturalHeight,Math.sqrt(maxArea/(naturalWidth*naturalHeight)));
+      scale=Math.max(0.2,scale);
+
+      var clone=svg.cloneNode(true);
+      inlineComputedStyles(svg,clone);
+      var viewportRect=Array.from(clone.children).find(function(child){
+        return child.tagName&&child.tagName.toLowerCase()==="rect";
+      });
+      // Đây là lớp trong suốt mà family-chart dùng để bắt thao tác kéo/zoom.
+      // CSS SVG toàn cục tạo stroke cho nó khi inline style để xuất ảnh, nên
+      // phải loại bỏ khỏi bản sao thay vì chỉ đặt thuộc tính stroke="none".
+      if(viewportRect){viewportRect.remove();}
+      clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
+      clone.setAttribute("xmlns:xhtml","http://www.w3.org/1999/xhtml");
+      clone.setAttribute("width",String(naturalWidth));
+      clone.setAttribute("height",String(naturalHeight));
+      clone.setAttribute("viewBox",[
+        bounds.left-padding,bounds.top-padding,naturalWidth,naturalHeight
+      ].join(" "));
+      clone.style.background="transparent";
+      appendSvgCards(svg,clone);
+
+      var serialized=new XMLSerializer().serializeToString(clone);
+      var sourceUrl=URL.createObjectURL(new Blob([serialized],{type:"image/svg+xml;charset=utf-8"}));
+      return new Promise(function(resolve,reject){
+        var image=new Image();
+        image.onload=function(){
+          URL.revokeObjectURL(sourceUrl);
+          try{
+            var canvas=document.createElement("canvas");
+            canvas.width=Math.max(1,Math.round(naturalWidth*scale));
+            canvas.height=Math.max(1,Math.round(naturalHeight*scale));
+            var context=canvas.getContext("2d");
+            context.clearRect(0,0,canvas.width,canvas.height);
+            context.drawImage(image,0,0,canvas.width,canvas.height);
+            canvas.toBlob(function(blob){
+              if(blob){resolve({blob:blob,dpi:72*scale});}else{reject(new Error("Không tạo được ảnh sơ đồ."));}
+            },"image/png");
+          }catch(error){
+            reject(error);
+          }
+        };
+        image.onerror=function(){URL.revokeObjectURL(sourceUrl);reject(new Error("Không dựng được ảnh sơ đồ."));};
+        image.src=sourceUrl;
+      });
+    }
+    function filenameFromDisposition(header){
+      var match=(header||"").match(/filename="?([^";]+)"?/i);
+      return match?match[1]:"cay-gia-pha.pdf";
+    }
+    function exportVisibleTreePdf(){
+      if(!pdfExportButton||pdfExportButton.disabled){return;}
+      var originalText=pdfExportButton.textContent;
+      pdfExportButton.disabled=true;
+      pdfExportButton.textContent="Đang tạo PDF…";
+      status.textContent="Đang chụp sơ đồ đúng như màn hình để tạo PDF…";
+      var fontsReady=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();
+      fontsReady.then(function(){
+        routeChildLinksToMothers();
+        return treeSnapshotBlob();
+      }).then(function(snapshot){
+        var formData=new FormData();
+        formData.append("tree_image",snapshot.blob,"cay-gia-pha.png");
+        formData.append("render_dpi",String(snapshot.dpi));
+        formData.append("focus",selectedId);
+        var csrfInput=document.querySelector("#treePdfCsrfToken input[name=csrfmiddlewaretoken]");
+        return fetch(pdfExportButton.dataset.exportUrl,{
+          method:"POST",
+          body:formData,
+          headers:csrfInput?{"X-CSRFToken":csrfInput.value}:{}
+        });
+      }).then(function(response){
+        if(!response.ok){return response.text().then(function(message){throw new Error(message||"Không thể tạo PDF.");});}
+        var filename=filenameFromDisposition(response.headers.get("Content-Disposition"));
+        return response.blob().then(function(blob){return {blob:blob,filename:filename};});
+      }).then(function(result){
+        var url=URL.createObjectURL(result.blob);
+        var link=document.createElement("a");
+        link.href=url;
+        link.download=result.filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(function(){URL.revokeObjectURL(url);},1000);
+        status.textContent="Đã tạo PDF từ sơ đồ đang hiển thị.";
+      }).catch(function(error){
+        status.textContent="Không thể xuất PDF: "+error.message;
+      }).finally(function(){
+        pdfExportButton.disabled=false;
+        pdfExportButton.textContent=originalText;
+      });
+    }
     var chart=window.f3.createChart("#FamilyChart",data)
       .setTransitionTime(350)
       .setCardXSpacing(CARD_X_SPACING)
       .setCardYSpacing(CARD_Y_SPACING)
       .setSingleParentEmptyCard(false)
       .setSortChildrenFunction(compareChildrenByBirthYear);
-    chart.setBeforeUpdate(function(){compactSpouseGroups(chart.store.getTree().data);});
+    chart.setBeforeUpdate(function(){
+      container.classList.remove("connectors-ready");
+      compactSpouseGroups(chart.store.getTree().data);
+    });
     var cards=chart.setCardHtml().setCardDisplay([
       ["full name"],
       function(person){
@@ -291,6 +540,7 @@
     chart.updateMainId(selectedId);
     chart.updateTree({initial:true});
     status.textContent="Cây tương tác đã sẵn sàng.";
+    if(pdfExportButton){pdfExportButton.addEventListener("click",exportVisibleTreePdf);}
     document.querySelectorAll("[data-tree-zoom]").forEach(function(button){
       button.addEventListener("click",function(){
         var action=button.dataset.treeZoom;

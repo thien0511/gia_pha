@@ -49,6 +49,7 @@ Thiết bị: __________  Trình duyệt: __________  Cỡ chữ hệ thống: _
 4. Xuất ZIP, chọn lại ZIP, kiểm tra bản xem trước rồi hủy.
 5. Lặp lại khôi phục trên bản dữ liệu thử và xác nhận dữ liệu giữ nguyên sau round-trip.
 6. Tải ảnh PNG toàn cây và một nhánh; mở ảnh, kiểm tra không cắt tên.
+7. Tải PDF sơ đồ đang xem; mở PDF và đối chiếu thẻ người, đường nối, màu sắc, trạng thái đang chọn với cây trên màn hình.
 
 ## Điều kiện duyệt
 

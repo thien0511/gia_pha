@@ -212,7 +212,7 @@ Workbook và ZIP chứa `schema_version`. Dữ liệu tài khoản không chứa
 - Giai đoạn 3 — nền tảng và mô hình dữ liệu: đã triển khai, có migration và kiểm thử tự động.
 - Giai đoạn 4 — trải nghiệm xem và quản trị: đã triển khai chỉnh sửa, xoá mềm, khôi phục, cha/mẹ, vợ/chồng, anh/chị/em, chọn thủy tổ, tài khoản, khóa và đặt lại PIN.
 - Cây tương tác: đã tích hợp `family-chart` 0.9.0 và D3 7.9.0 đóng gói local; khối quan hệ gần server-rendered được giữ làm fallback dễ đọc.
-- Giai đoạn 5 — lịch âm và backup: danh sách 30 ngày, bộ ngày kiểm chứng, ZIP chứa Excel + ảnh, xem trước, bản an toàn trước khôi phục và rollback giao dịch đã triển khai. Xuất toàn cây hoặc nhánh thành PNG đã triển khai và kiểm tra trực quan.
+- Giai đoạn 5 — lịch âm và backup: danh sách 30 ngày, bộ ngày kiểm chứng, ZIP chứa Excel + ảnh, xem trước, bản an toàn trước khôi phục và rollback giao dịch đã triển khai. Xuất toàn cây hoặc nhánh thành PNG và xuất sơ đồ tương tác đang xem thành PDF đã triển khai, kiểm tra trực quan.
 - Quy mô MVP: kiểm thử round-trip tự động đạt với 200 người, 10 tài khoản và 200 ảnh.
 - Hiệu năng cây: dữ liệu cây 200 người được dựng bằng đúng ba truy vấn cơ sở dữ liệu; không còn truy vấn lặp theo từng người.
 - Responsive kỹ thuật: trang cây đạt phép đo ở 390 px và 768 px, chữ 18 px, không tràn ngang và vùng bấm nhỏ nhất trên 44 px.

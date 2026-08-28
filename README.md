@@ -56,4 +56,4 @@ Hai tài khoản mẫu dùng cùng thông tin đăng nhập với mock-up. Lện
 
 ## Trạng thái
 
-MVP local đã có đăng nhập số điện thoại/PIN, cây và tìm kiếm, lịch giỗ, quản trị thành viên–quan hệ–tài khoản, xoá mềm, ZIP backup/khôi phục và xuất cây PNG. Bộ 31 kiểm thử bao phủ quy mô 200 người, 10 tài khoản, 200 ảnh; cây 200 người được tạo bằng ba truy vấn và trang cây đạt phép đo kỹ thuật ở 390 px và 768 px. Diễn tập backup biệt lập đã đạt. Cổng duyệt còn lại là thử nghiệm trực tiếp với hai người cao tuổi và truy cập từ thiết bị thật trong mạng gia đình.
+MVP local đã có đăng nhập số điện thoại/PIN, cây và tìm kiếm, lịch giỗ, quản trị thành viên–quan hệ–tài khoản, xoá mềm, ZIP backup/khôi phục và xuất cây PNG/PDF. PDF được tạo từ chính sơ đồ tương tác đang hiển thị để giữ nguyên bố cục và kiểu dáng. Bộ 55 kiểm thử bao phủ quy mô 200 người, 10 tài khoản, 200 ảnh; cây 200 người được tạo bằng ba truy vấn và trang cây đạt phép đo kỹ thuật ở 390 px và 768 px. Diễn tập backup biệt lập đã đạt. Cổng duyệt còn lại là thử nghiệm trực tiếp với hai người cao tuổi và truy cập từ thiết bị thật trong mạng gia đình.

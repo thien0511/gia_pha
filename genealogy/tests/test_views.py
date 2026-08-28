@@ -1,5 +1,6 @@
 import io
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -434,6 +435,45 @@ class ViewTests(TestCase):
         self.assertEqual(image.format, "PNG")
         self.assertGreaterEqual(image.width, 1200)
         self.assertGreaterEqual(image.height, 400)
+
+    def test_member_can_export_browser_rendered_tree_as_valid_pdf(self):
+        self.login()
+        source = io.BytesIO()
+        Image.new("RGBA", (640, 360), (0, 0, 0, 0)).save(source, format="PNG")
+
+        response = self.client.post(
+            reverse("genealogy:export_tree_pdf"),
+            {
+                "tree_image": SimpleUploadedFile(
+                    "tree.png", source.getvalue(), content_type="image/png"
+                ),
+                "focus": str(self.father.pk),
+                "render_dpi": "288",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response.content.startswith(b"%PDF"))
+        self.assertIn(b"/FlateDecode", response.content)
+        self.assertNotIn(b"/DCTDecode", response.content)
+        self.assertIn(b"/Interpolate false", response.content)
+        self.assertIn(str(self.father.pk)[:8], response["Content-Disposition"])
+
+    def test_tree_pdf_export_rejects_missing_or_non_png_snapshot(self):
+        self.login()
+        missing = self.client.post(reverse("genealogy:export_tree_pdf"))
+        invalid = self.client.post(
+            reverse("genealogy:export_tree_pdf"),
+            {
+                "tree_image": SimpleUploadedFile(
+                    "tree.txt", b"not-a-png", content_type="text/plain"
+                )
+            },
+        )
+
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(invalid.status_code, 400)
 
     def test_admin_can_add_child(self):
         self.login(phone="0987000000", pin="654321")

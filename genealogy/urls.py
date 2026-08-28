@@ -40,5 +40,6 @@ urlpatterns = [
     ),
     path("admin-family/<uuid:person_id>/set-root/", views.set_root_person, name="set_root_person"),
     path("tree/export.png", views.export_tree_png, name="export_tree_png"),
+    path("tree/export.pdf", views.export_tree_pdf, name="export_tree_pdf"),
     path("qa/responsive/", views.responsive_qa, name="responsive_qa"),
 ]

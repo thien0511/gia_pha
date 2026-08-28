@@ -1,5 +1,7 @@
 import io
+import math
 import os
+import zlib
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -8,12 +10,15 @@ from genealogy.models import Marriage, ParentChild
 
 
 BACKGROUND = "#FFF8ED"
+PDF_BACKGROUND = "#FFFFFF"
 SURFACE = "#FFFFFF"
 PRIMARY = "#8F2D2D"
 TEXT = "#2D2118"
 SECONDARY = "#69594D"
 BORDER = "#D9C9B7"
 CONNECTOR = "#8E7C6D"
+MAX_PDF_IMAGE_BYTES = 8 * 1024 * 1024
+MAX_PDF_IMAGE_PIXELS = 60_000_000
 
 
 def _font(size, bold=False):
@@ -207,3 +212,87 @@ def build_tree_png(root, clan_name):
     output = io.BytesIO()
     image.save(output, format="PNG", optimize=True)
     return output.getvalue()
+
+
+def _pdf_number(value):
+    return f"{value:.4f}".rstrip("0").rstrip(".")
+
+
+def _build_lossless_image_pdf(image, resolution):
+    """Embed an RGB image with Flate compression and no viewer interpolation."""
+    width, height = image.size
+    page_width = width * 72.0 / resolution
+    page_height = height * 72.0 / resolution
+    image_data = zlib.compress(image.tobytes(), level=9)
+    page_width_text = _pdf_number(page_width)
+    page_height_text = _pdf_number(page_height)
+    content = (
+        f"q {page_width_text} 0 0 {page_height_text} 0 0 cm /Im0 Do Q\n"
+    ).encode("ascii")
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        (
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {page_width_text} {page_height_text}] "
+            "/Resources << /ProcSet [/PDF /ImageC] /XObject << /Im0 4 0 R >> >> "
+            "/Contents 5 0 R >>"
+        ).encode("ascii"),
+        (
+            f"<< /Type /XObject /Subtype /Image /Width {width} /Height {height} "
+            "/ColorSpace /DeviceRGB /BitsPerComponent 8 /Interpolate false "
+            f"/Filter /FlateDecode /Length {len(image_data)} >>\nstream\n"
+        ).encode("ascii")
+        + image_data
+        + b"\nendstream",
+        f"<< /Length {len(content)} >>\nstream\n".encode("ascii")
+        + content
+        + b"endstream",
+    ]
+
+    output = io.BytesIO()
+    output.write(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = [0]
+    for object_number, body in enumerate(objects, start=1):
+        offsets.append(output.tell())
+        output.write(f"{object_number} 0 obj\n".encode("ascii"))
+        output.write(body)
+        output.write(b"\nendobj\n")
+    xref_offset = output.tell()
+    output.write(f"xref\n0 {len(objects)+1}\n".encode("ascii"))
+    output.write(b"0000000000 65535 f \n")
+    for offset in offsets[1:]:
+        output.write(f"{offset:010d} 00000 n \n".encode("ascii"))
+    output.write(
+        (
+            f"trailer\n<< /Size {len(objects)+1} /Root 1 0 R >>\n"
+            f"startxref\n{xref_offset}\n%%EOF\n"
+        ).encode("ascii")
+    )
+    return output.getvalue()
+
+
+def build_tree_pdf_from_png(payload, resolution=144.0):
+    """Wrap the browser-rendered tree snapshot in a one-page PDF."""
+    if not payload or len(payload) > MAX_PDF_IMAGE_BYTES:
+        raise ValueError("Ảnh sơ đồ trống hoặc vượt quá 8 MB.")
+    if not math.isfinite(resolution) or not 72.0 <= resolution <= 288.0:
+        raise ValueError("Độ phân giải PDF không hợp lệ.")
+
+    try:
+        with Image.open(io.BytesIO(payload)) as source:
+            if source.format != "PNG":
+                raise ValueError("Dữ liệu sơ đồ phải là ảnh PNG.")
+            width, height = source.size
+            if width < 1 or height < 1 or width * height > MAX_PDF_IMAGE_PIXELS:
+                raise ValueError("Kích thước sơ đồ không hợp lệ hoặc quá lớn.")
+            source.load()
+            if source.mode in ("RGBA", "LA") or "transparency" in source.info:
+                rgba = source.convert("RGBA")
+                image = Image.new("RGB", rgba.size, PDF_BACKGROUND)
+                image.paste(rgba, mask=rgba.getchannel("A"))
+            else:
+                image = source.convert("RGB")
+    except (Image.DecompressionBombError, OSError, SyntaxError) as exc:
+        raise ValueError("Không đọc được ảnh sơ đồ.") from exc
+
+    return _build_lossless_image_pdf(image, resolution)

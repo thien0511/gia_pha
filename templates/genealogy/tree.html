@@ -9,6 +9,7 @@
     <div class="button-row tree-export-actions">
       <a class="secondary-button" href="{% url 'genealogy:export_tree_png' %}">Tải ảnh toàn cây</a>
       <a id="treeBranchExportLink" class="secondary-button" data-export-url="{% url 'genealogy:export_tree_png' %}" href="{% url 'genealogy:export_tree_png' %}?focus={{ focus.pk }}"{% if focus == clan_settings.root_person %} hidden{% endif %}>Tải ảnh nhánh này</a>
+      <button id="treePdfExportButton" class="secondary-button" type="button" data-export-url="{% url 'genealogy:export_tree_pdf' %}">Tải PDF sơ đồ đang xem</button>
     </div>
     <div class="tree-toolbar" aria-label="Điều khiển cây gia phả">
       <button class="secondary-button" type="button" data-tree-zoom="out" aria-label="Thu nhỏ cây">− <span>Thu nhỏ</span></button>
@@ -36,7 +37,8 @@
 {% endblock %}
 {% block scripts %}
   {{ chart_data|json_script:"familyChartData" }}
+  <div id="treePdfCsrfToken" hidden>{% csrf_token %}</div>
   <script src="{% static 'vendor/family-chart/d3.min.js' %}"></script>
   <script src="{% static 'vendor/family-chart/family-chart.min.js' %}"></script>
-  <script src="{% static 'js/family-tree.js' %}?v=11"></script>
+  <script src="{% static 'js/family-tree.js' %}?v=21"></script>
 {% endblock %}

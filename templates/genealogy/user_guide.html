@@ -1,0 +1,73 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Hướng dẫn sử dụng · Gia phả{% endblock %}
+{% block bar_title %}Hướng dẫn sử dụng{% endblock %}
+{% block main_class %}guide-page{% endblock %}
+{% block content %}
+  {% if not user.is_authenticated %}
+    <a class="guide-back-link" href="{% url 'genealogy:login' %}">← Trở lại đăng nhập</a>
+  {% endif %}
+  <header id="top" class="page-heading guide-heading">
+    <p class="eyebrow">Sổ tay Gia phả</p>
+    <h1>{{ guide_meta.title }}</h1>
+    <p class="intro">{{ guide_meta.subtitle }}</p>
+    <p class="guide-version">{{ guide_meta.version }} · {{ guide_meta.updated }}</p>
+  </header>
+
+  <div class="button-row guide-actions" aria-label="Tùy chọn tài liệu">
+    <a class="primary-button" href="{% url 'genealogy:user_guide_pdf' %}" target="_blank" rel="noopener">
+      <svg aria-hidden="true"><use href="#icon-document"></use></svg><span>Mở bản PDF</span>
+    </a>
+    <a class="secondary-button" href="{% url 'genealogy:user_guide_download' %}">
+      <svg aria-hidden="true"><use href="#icon-download"></use></svg><span>Tải PDF về máy</span>
+    </a>
+  </div>
+
+  <aside class="guide-callout" aria-labelledby="quickStartHeading">
+    <h2 id="quickStartHeading">Bắt đầu trong 4 bước</h2>
+    <ol class="guide-step-list">
+      {% for step in quick_start %}<li>{{ step }}</li>{% endfor %}
+    </ol>
+  </aside>
+
+  <nav class="guide-toc surface-section" aria-labelledby="guideTocHeading">
+    <h2 id="guideTocHeading">Nội dung hướng dẫn</h2>
+    <ul>
+      {% for section in guide_sections %}
+        <li><a href="#{{ section.id }}">{{ section.title }}</a>{% if section.admin_only %}<span class="guide-role-badge">Quản trị viên</span>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  <div class="guide-sections">
+    {% for section in guide_sections %}
+      <article id="{{ section.id }}" class="surface-section guide-section">
+        <header>
+          {% if section.admin_only %}<p class="guide-role-label">Dành cho quản trị viên</p>{% endif %}
+          <h2>{{ section.title }}</h2>
+          <p class="secondary-text">{{ section.summary }}</p>
+        </header>
+        {% if section.steps %}
+          <ol class="guide-step-list">
+            {% for step in section.steps %}<li>{{ step }}</li>{% endfor %}
+          </ol>
+        {% endif %}
+        {% if section.bullets %}
+          <ul class="guide-bullet-list">
+            {% for item in section.bullets %}<li>{{ item }}</li>{% endfor %}
+          </ul>
+        {% endif %}
+        {% if section.note %}<p class="guide-note"><strong>Ghi nhớ:</strong> {{ section.note }}</p>{% endif %}
+        {% if section.warning %}<p class="guide-warning"><strong>Quan trọng:</strong> {{ section.warning }}</p>{% endif %}
+        <a class="guide-top-link" href="#top">Lên đầu trang ↑</a>
+      </article>
+    {% endfor %}
+  </div>
+
+  <section class="guide-download-panel">
+    <h2>Muốn giữ hướng dẫn để xem lâu dài?</h2>
+    <p>Tải bản PDF về điện thoại, máy tính hoặc chép vào USB để xem ngay cả khi không mở ứng dụng.</p>
+    <a class="primary-button full-button" href="{% url 'genealogy:user_guide_download' %}">
+      <svg aria-hidden="true"><use href="#icon-download"></use></svg><span>Tải hướng dẫn PDF</span>
+    </a>
+  </section>
+{% endblock %}

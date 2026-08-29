@@ -11,6 +11,7 @@
     <a class="action-tile" href="{% url 'genealogy:tree' %}"><svg aria-hidden="true"><use href="#icon-tree"></use></svg><span><strong>Xem gia phả</strong><small>Xem các đời trong dòng họ</small></span><b>›</b></a>
     <a class="action-tile" href="{% url 'genealogy:person_search' %}"><svg aria-hidden="true"><use href="#icon-search"></use></svg><span><strong>Tìm người</strong><small>Tìm theo tên hoặc tên thường gọi</small></span><b>›</b></a>
     <a class="action-tile" href="{% url 'genealogy:anniversaries' %}"><svg aria-hidden="true"><use href="#icon-calendar"></use></svg><span><strong>Ngày giỗ</strong><small>Xem lịch trong 30 ngày tới</small></span><b>›</b></a>
+    <a class="action-tile" href="{% url 'genealogy:user_guide' %}"><svg aria-hidden="true"><use href="#icon-book"></use></svg><span><strong>Hướng dẫn sử dụng</strong><small>Xem hướng dẫn hoặc tải bản PDF</small></span><b>›</b></a>
     {% if user.is_family_admin %}<a class="action-tile" href="{% url 'genealogy:admin_family' %}"><svg aria-hidden="true"><use href="#icon-settings"></use></svg><span><strong>Quản lý dữ liệu</strong><small>Thành viên, quan hệ và tài khoản</small></span><b>›</b></a>{% endif %}
   </nav>
   <section class="surface-section">

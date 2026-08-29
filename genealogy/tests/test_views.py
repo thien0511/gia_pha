@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
@@ -27,6 +28,40 @@ class ViewTests(TestCase):
         self.assertRedirects(response, reverse("genealogy:home"))
         response = self.client.get(reverse("genealogy:person_search"), {"q": "Nguyen Van Minh"})
         self.assertContains(response, "Nguyễn Văn Minh")
+
+    def test_user_guide_is_available_before_and_after_login(self):
+        guide_url = reverse("genealogy:user_guide")
+        anonymous_response = self.client.get(guide_url)
+        self.assertEqual(anonymous_response.status_code, 200)
+        self.assertContains(anonymous_response, "Bắt đầu trong 4 bước")
+        self.assertContains(anonymous_response, "Tải PDF về máy")
+        self.assertNotContains(anonymous_response, "('id',")
+
+        login_response = self.client.get(reverse("genealogy:login"))
+        self.assertContains(login_response, guide_url)
+
+        self.login()
+        home_response = self.client.get(reverse("genealogy:home"))
+        self.assertContains(home_response, "Hướng dẫn sử dụng")
+        self.assertContains(home_response, guide_url)
+
+    def test_user_guide_pdf_can_be_opened_or_downloaded(self):
+        expected_pdf = Path(__file__).resolve().parents[2] / "docs" / "HUONG_DAN_SU_DUNG_GIA_PHA.pdf"
+        self.assertTrue(expected_pdf.is_file())
+
+        inline_response = self.client.get(reverse("genealogy:user_guide_pdf"))
+        inline_payload = b"".join(inline_response.streaming_content)
+        self.assertEqual(inline_response.status_code, 200)
+        self.assertEqual(inline_response["Content-Type"], "application/pdf")
+        self.assertIn("inline", inline_response["Content-Disposition"])
+        self.assertTrue(inline_payload.startswith(b"%PDF"))
+
+        download_response = self.client.get(reverse("genealogy:user_guide_download"))
+        download_payload = b"".join(download_response.streaming_content)
+        self.assertEqual(download_response.status_code, 200)
+        self.assertIn("attachment", download_response["Content-Disposition"])
+        self.assertIn("huong-dan-su-dung-gia-pha.pdf", download_response["Content-Disposition"])
+        self.assertTrue(download_payload.startswith(b"%PDF"))
 
     def test_tree_from_home_focuses_root_person_instead_of_linked_person(self):
         root = Person.objects.create(

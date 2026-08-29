@@ -1,5 +1,6 @@
 import io
 
+from django.contrib.staticfiles import finders
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -71,6 +72,18 @@ class ViewTests(TestCase):
             'aria-label="Quan hệ quanh Nguyễn Văn Thủy Tổ">',
         )
         self.assertContains(tree_response, "Giỗ 12/3 âm lịch")
+        self.assertContains(
+            tree_response,
+            'data-font-regular-url="/static/fonts/Roboto-Regular.ttf"',
+        )
+        self.assertContains(
+            tree_response,
+            'data-font-medium-url="/static/fonts/Roboto-Medium.ttf"',
+        )
+        self.assertContains(
+            tree_response,
+            'data-font-bold-url="/static/fonts/Roboto-Bold.ttf"',
+        )
 
         focused_response = self.client.get(
             reverse("genealogy:tree"),
@@ -459,6 +472,16 @@ class ViewTests(TestCase):
         self.assertNotIn(b"/DCTDecode", response.content)
         self.assertIn(b"/Interpolate false", response.content)
         self.assertIn(str(self.father.pk)[:8], response["Content-Disposition"])
+
+    def test_pdf_export_fonts_are_packaged(self):
+        for filename in (
+            "fonts/Roboto-Regular.ttf",
+            "fonts/Roboto-Medium.ttf",
+            "fonts/Roboto-Bold.ttf",
+            "fonts/LICENSE-Roboto.txt",
+        ):
+            with self.subTest(filename=filename):
+                self.assertIsNotNone(finders.find(filename))
 
     def test_tree_pdf_export_rejects_missing_or_non_png_snapshot(self):
         self.login()

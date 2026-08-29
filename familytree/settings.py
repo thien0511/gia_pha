@@ -8,6 +8,10 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "local-development-only-change-befor
 DEBUG = os.getenv("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = [item.strip() for item in os.getenv("DJANGO_ALLOWED_HOSTS", "*").split(",") if item.strip()]
 
+APP_NAME = os.getenv("APP_NAME", "Ứng dụng cây gia phả")
+APP_VERSION = os.getenv("APP_VERSION", "1.0.0")
+APP_COPYRIGHT_HOLDER = os.getenv("APP_COPYRIGHT_HOLDER", "Gia đình")
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -40,6 +44,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "genealogy.context_processors.application_info",
             ],
         },
     },

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Ứng dụng cây gia phả gia đình">
   <title>{% block title %}Gia phả{% endblock %}</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=4">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}?v=5">
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -37,6 +37,10 @@
       {% endif %}
       {% block content %}{% endblock %}
     </main>
+    <footer class="app-footer" aria-label="Thông tin ứng dụng">
+      <p><strong>{{ app_name }}</strong> <span>Phiên bản {{ app_version }}</span></p>
+      <p>&copy; {% now "Y" %} {{ app_copyright_holder }}. Bảo lưu mọi quyền.</p>
+    </footer>
   </div>
   <script src="{% static 'js/app.js' %}?v=2"></script>
   {% block scripts %}{% endblock %}

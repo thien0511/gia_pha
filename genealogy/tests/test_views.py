@@ -22,6 +22,22 @@ class ViewTests(TestCase):
     def login(self, phone="0912345678", pin="123456"):
         return self.client.post(reverse("genealogy:login"), {"phone_number": phone, "pin": pin})
 
+    @override_settings(
+        APP_NAME="Gia phả thử nghiệm",
+        APP_VERSION="2.3.4",
+        APP_COPYRIGHT_HOLDER="Dòng họ Nguyễn",
+    )
+    def test_application_info_is_shown_on_public_and_authenticated_pages(self):
+        login_response = self.client.get(reverse("genealogy:login"))
+        self.assertContains(login_response, "Gia phả thử nghiệm")
+        self.assertContains(login_response, "Phiên bản 2.3.4")
+        self.assertContains(login_response, "Dòng họ Nguyễn. Bảo lưu mọi quyền.")
+
+        self.login()
+        home_response = self.client.get(reverse("genealogy:home"))
+        self.assertContains(home_response, 'aria-label="Thông tin ứng dụng"')
+        self.assertContains(home_response, "Phiên bản 2.3.4")
+
     def test_viewer_can_login_and_search_without_accents(self):
         response = self.login()
         self.assertRedirects(response, reverse("genealogy:home"))

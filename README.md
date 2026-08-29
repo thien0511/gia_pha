@@ -33,6 +33,8 @@ python -m venv .venv
 
 Sau đó mở `http://127.0.0.1:8000` trên máy chạy ứng dụng. Điện thoại trong cùng mạng Wi-Fi dùng địa chỉ LAN được in ra khi khởi động. Nhấn `Ctrl+C` để dừng.
 
+Thông tin ứng dụng ở cuối mỗi trang mặc định hiển thị phiên bản `1.0.0` và bản quyền thuộc `Gia đình`. Có thể cấu hình lại bằng các biến môi trường `APP_NAME`, `APP_VERSION` và `APP_COPYRIGHT_HOLDER` trước khi khởi động.
+
 Nếu điện thoại không truy cập được, mở PowerShell bằng **Run as administrator** và chạy một lần:
 
 ```powershell

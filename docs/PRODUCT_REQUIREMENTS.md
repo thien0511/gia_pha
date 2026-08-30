@@ -105,13 +105,24 @@ Mỗi hồ sơ hỗ trợ:
 
 - **Xuất sao lưu** tạo một tệp ZIP chứa workbook Excel và thư mục ảnh.
 - Workbook có các sheet dữ liệu người, quan hệ cha/mẹ-con, hôn nhân, tài khoản không kèm PIN và danh sách ảnh.
-- Import chỉ dùng để khôi phục toàn bộ, không gộp dữ liệu và không dùng Excel như giao diện chỉnh sửa.
+- Khôi phục backup chỉ dùng để thay toàn bộ dữ liệu, không gộp hai cây và không dùng workbook trong ZIP như giao diện chỉnh sửa.
 - Trước khi khôi phục, hệ thống kiểm tra gói, hiển thị số bản ghi và yêu cầu xác nhận.
 - Nếu khôi phục lỗi, dữ liệu hiện tại phải được giữ nguyên.
 - Hiển thị ngày sao lưu gần nhất và cảnh báo khi đã quá bảy ngày.
 - Quản trị viên lưu thêm một bản ZIP ngoài máy chạy ứng dụng.
 
-### 4.9. Xuất để in
+### 4.9. Nhập nhiều người từ Excel
+
+- Quản trị viên tải mẫu `.xlsx` dành riêng cho nhập dữ liệu; mẫu cây mới không có tham chiếu hiện hữu, mẫu bổ sung có danh mục người đang có.
+- Workbook gồm hướng dẫn, thành viên, quan hệ cha/mẹ-con, vợ/chồng và danh mục tham chiếu.
+- Phiên bản đầu chỉ thêm người và quan hệ; không sửa, xóa, nhập ảnh, tài khoản hoặc PIN.
+- Hệ thống kiểm tra mã tham chiếu, ngày tháng, dữ liệu bắt buộc, giới hạn 200 người, quan hệ trùng, số cha/mẹ, thứ bậc người vợ và vòng lặp.
+- Người trùng tên hoặc năm sinh chỉ tạo cảnh báo; hệ thống không tự gộp hồ sơ.
+- Trước khi xác nhận, quản trị viên xem số bản ghi, lỗi và cảnh báo, đồng thời có thể tải báo cáo kiểm tra.
+- Import chạy trong một giao dịch: nếu bất kỳ thao tác nào lỗi thì không bản ghi nào được lưu.
+- Hệ thống tự tạo một bản sao lưu an toàn trước khi ghi dữ liệu.
+
+### 4.10. Xuất để in
 
 - Xuất toàn cây hoặc một nhánh thành PDF hoặc PNG.
 - Bản xuất để in không được xem là bản sao lưu.
@@ -167,7 +178,7 @@ Mỗi hồ sơ hỗ trợ:
 - Nhật ký thay đổi chi tiết.
 - Mời thành viên bằng mã QR.
 - SMS hoặc thông báo nền cho ngày giỗ.
-- Nhập Excel theo chế độ gộp hoặc cập nhật.
+- Cập nhật hồ sơ hiện có và nhập ảnh hàng loạt từ Excel/ZIP.
 - Nhiều dòng họ trong cùng hệ thống.
 - Publish lên Internet với PostgreSQL, HTTPS và đánh giá lại OTP.
 

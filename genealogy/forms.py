@@ -154,6 +154,18 @@ class BackupUploadForm(forms.Form):
         return uploaded
 
 
+class ExcelImportUploadForm(forms.Form):
+    excel_file = forms.FileField(label="Chọn file Excel đã nhập")
+
+    def clean_excel_file(self):
+        uploaded = self.cleaned_data["excel_file"]
+        if not uploaded.name.lower().endswith(".xlsx"):
+            raise ValidationError("Hãy chọn file .xlsx được tạo từ mẫu của ứng dụng.")
+        if uploaded.size > 10 * 1024 * 1024:
+            raise ValidationError("File Excel không được lớn hơn 10 MB.")
+        return uploaded
+
+
 class AccountCreateForm(forms.Form):
     phone_number = forms.CharField(label="Số điện thoại", max_length=20)
     first_name = forms.CharField(label="Tên hiển thị", max_length=80)

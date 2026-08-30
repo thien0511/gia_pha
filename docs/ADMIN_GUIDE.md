@@ -37,6 +37,20 @@ Nếu điện thoại không truy cập được, xác nhận Wi-Fi của Window
 
 Không thêm cha mẹ hoặc anh/chị/em của người là vợ/chồng nếu không muốn mở rộng thông tin bên thông gia.
 
+### Nhập nhiều người bằng Excel
+
+1. Vào **Quản lý dữ liệu → Nhập từ Excel**.
+2. Tải **Mẫu bổ sung vào cây hiện tại** nếu cần liên kết với người đã có; dùng **Mẫu nhập cây mới** nếu bắt đầu từ một cây trống.
+3. Nhập mỗi người mới trên một dòng trong sheet **Thành viên**. Mã người như `P001` chỉ cần duy nhất trong file.
+4. Khai báo liên kết tại sheet **Cha mẹ - Con** và **Vợ chồng**. Với mẫu bổ sung, mã `HT...` trong sheet **Danh mục** đại diện cho người đã có trong hệ thống.
+5. Tải file lên và đọc bản xem trước. Nếu có lỗi, tải báo cáo, sửa đúng sheet/dòng/cột rồi kiểm tra lại.
+6. Đọc kỹ các cảnh báo trùng tên. Hệ thống không tự gộp người trùng tên hoặc năm sinh.
+7. Chỉ chọn **Xác nhận nhập dữ liệu** khi số người và quan hệ đã đúng.
+
+Import Excel chỉ thêm dữ liệu, không sửa hoặc xóa hồ sơ hiện có. Ảnh, tài khoản và PIN không được nhập từ Excel. Hệ thống tự tạo một ZIP an toàn trong `media/backups` trước khi ghi và hủy toàn bộ lần nhập nếu có lỗi.
+
+Không dùng workbook bên trong ZIP backup làm mẫu nhập; chức năng khôi phục backup và nhập Excel là hai luồng riêng biệt.
+
 ## 4. Quản lý tài khoản
 
 Vào **Quản lý dữ liệu → Tài khoản** để:
@@ -93,4 +107,5 @@ Lệnh diễn tập tạo SQLite và thư mục ảnh tạm, khôi phục ZIP v�
 - **Không đăng nhập được:** kiểm tra đúng số điện thoại; quản trị viên khác có thể bỏ khóa hoặc đặt PIN mới.
 - **Điện thoại không mở được:** giữ cửa sổ chạy ứng dụng, dùng đúng địa chỉ Wi-Fi, kiểm tra mạng Private và Firewall.
 - **Cây sai nhánh:** mở hồ sơ liên quan, kiểm tra cha mẹ/vợ chồng; dùng trang quản trị nâng cao nếu cần sửa liên kết đã tạo.
+- **Excel báo lỗi:** tải báo cáo kiểm tra, sửa đúng sheet, dòng và cột được nêu; không đổi tên sheet hoặc tiêu đề cột.
 - **Backup báo lỗi:** không cố sửa ZIP; dùng bản sao lưu trước đó. Dữ liệu hiện tại không bị đổi nếu kiểm tra hoặc khôi phục thất bại.

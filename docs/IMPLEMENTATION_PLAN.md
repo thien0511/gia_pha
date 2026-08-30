@@ -11,7 +11,7 @@ Kế hoạch này triển khai các yêu cầu trong `PRODUCT_REQUIREMENTS.md`. 
 - Một dòng họ, một thủy tổ; chỉ mở rộng hậu duệ và gắn vợ/chồng.
 - Tối đa 200 người, 10 tài khoản và 200 ảnh đại diện.
 - Nhắc ngày giỗ âm/dương trong ứng dụng cho 30 ngày tới.
-- Sao lưu là ZIP gồm Excel và ảnh; import chỉ khôi phục toàn bộ.
+- Sao lưu là ZIP gồm Excel và ảnh; khôi phục backup thay toàn bộ dữ liệu. Nhập Excel là luồng riêng để thêm nhiều người và quan hệ.
 - Quản trị viên chạy ứng dụng và giữ thêm bản sao lưu ngoài máy chủ.
 - Album, đề nghị chỉnh sửa, SMS và publish Internet nằm sau MVP.
 
@@ -213,6 +213,7 @@ Workbook và ZIP chứa `schema_version`. Dữ liệu tài khoản không chứa
 - Giai đoạn 4 — trải nghiệm xem và quản trị: đã triển khai chỉnh sửa, xoá mềm, khôi phục, cha/mẹ, vợ/chồng, anh/chị/em, chọn thủy tổ, tài khoản, khóa và đặt lại PIN.
 - Cây tương tác: đã tích hợp `family-chart` 0.9.0 và D3 7.9.0 đóng gói local; khối quan hệ gần server-rendered được giữ làm fallback dễ đọc.
 - Giai đoạn 5 — lịch âm và backup: danh sách 30 ngày, bộ ngày kiểm chứng, ZIP chứa Excel + ảnh, xem trước, bản an toàn trước khôi phục và rollback giao dịch đã triển khai. Xuất toàn cây hoặc nhánh thành PNG và xuất sơ đồ tương tác đang xem thành PDF đã triển khai, kiểm tra trực quan.
+- Nhập Excel hàng loạt: hai mẫu cây mới/bổ sung, mã tham chiếu người hiện có, xem trước lỗi/cảnh báo, báo cáo Excel, backup an toàn và import giao dịch đã triển khai.
 - Quy mô MVP: kiểm thử round-trip tự động đạt với 200 người, 10 tài khoản và 200 ảnh.
 - Hiệu năng cây: dữ liệu cây 200 người được dựng bằng đúng ba truy vấn cơ sở dữ liệu; không còn truy vấn lặp theo từng người.
 - Responsive kỹ thuật: trang cây đạt phép đo ở 390 px và 768 px, chữ 18 px, không tràn ngang và vùng bấm nhỏ nhất trên 44 px.

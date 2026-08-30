@@ -12,6 +12,7 @@ from django.db import DatabaseError
 from django.db.models import Q
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -23,6 +24,7 @@ from .forms import (
     AddChildForm,
     AddRelativeForm,
     BackupUploadForm,
+    ExcelImportUploadForm,
     LinkExistingPersonForm,
     LoginForm,
     MarriageWifeOrderForm,
@@ -33,6 +35,13 @@ from .models import Account, ClanSettings, Marriage, ParentChild, Person
 from .user_guide import GUIDE_META, GUIDE_SECTIONS, QUICK_START
 from .services.calendar import upcoming_anniversaries
 from .services.backup import BackupError, create_backup_bytes, inspect_backup, restore_backup
+from .services.excel_import import (
+    ExcelImportError,
+    create_import_template_bytes,
+    create_issue_report_bytes,
+    import_workbook,
+    inspect_import_workbook,
+)
 from .services.export_tree import build_tree_pdf_from_png, build_tree_png
 from .services.tree import active_people, descendant_generations, family_chart_data, relationships_for
 
@@ -403,6 +412,130 @@ def backup_manage(request):
         request,
         "genealogy/backup.html",
         {"form": form, "preview": preview, "clan_settings": settings, "backup_overdue": backup_overdue},
+    )
+
+
+def _clear_excel_import_session(request):
+    for session_key in ("pending_excel_import", "excel_import_report"):
+        storage_name = request.session.pop(session_key, None)
+        if storage_name and default_storage.exists(storage_name):
+            default_storage.delete(storage_name)
+    request.session.pop("pending_excel_preview", None)
+
+
+@family_admin_required
+def download_excel_import_template(request):
+    include_existing = request.GET.get("mode") != "blank"
+    payload = create_import_template_bytes(include_existing=include_existing)
+    filename = (
+        "mau-nhap-gia-pha-bo-sung.xlsx"
+        if include_existing
+        else "mau-nhap-gia-pha-moi.xlsx"
+    )
+    response = HttpResponse(
+        payload,
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return response
+
+
+@family_admin_required
+def download_excel_import_report(request):
+    report_name = request.session.get("excel_import_report")
+    if not report_name or not default_storage.exists(report_name):
+        raise Http404
+    return FileResponse(
+        default_storage.open(report_name, "rb"),
+        as_attachment=True,
+        filename="bao-cao-kiem-tra-import.xlsx",
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+
+
+@family_admin_required
+def excel_import_manage(request):
+    form = ExcelImportUploadForm()
+    preview = None
+    pending_name = request.session.get("pending_excel_import")
+    action = request.POST.get("action") if request.method == "POST" else None
+
+    if action == "upload":
+        form = ExcelImportUploadForm(request.POST, request.FILES)
+        if form.is_valid():
+            data = form.cleaned_data["excel_file"].read()
+            _clear_excel_import_session(request)
+            try:
+                plan = inspect_import_workbook(data)
+            except ExcelImportError as exc:
+                form.add_error("excel_file", str(exc))
+            else:
+                preview = plan.preview
+                if plan.issues:
+                    report_name = default_storage.save(
+                        f"import_reports/{uuid.uuid4()}.xlsx",
+                        ContentFile(create_issue_report_bytes(plan.issues)),
+                    )
+                    request.session["excel_import_report"] = report_name
+                if not plan.has_errors:
+                    pending_name = default_storage.save(
+                        f"import_uploads/{uuid.uuid4()}.xlsx", ContentFile(data)
+                    )
+                    request.session["pending_excel_import"] = pending_name
+                    request.session["pending_excel_preview"] = preview
+    elif action == "cancel":
+        _clear_excel_import_session(request)
+        messages.info(request, "Đã hủy nhập Excel. Dữ liệu hiện tại không thay đổi.")
+        return redirect("genealogy:excel_import_manage")
+    elif action == "confirm":
+        if not pending_name or not default_storage.exists(pending_name):
+            messages.error(request, "File chờ nhập không còn tồn tại. Hãy tải file lên lại.")
+            return redirect("genealogy:excel_import_manage")
+        with default_storage.open(pending_name, "rb") as source:
+            data = source.read()
+        try:
+            plan = inspect_import_workbook(data)
+        except ExcelImportError as exc:
+            messages.error(request, f"Không thể kiểm tra lại file: {exc}")
+            return redirect("genealogy:excel_import_manage")
+        if plan.has_errors:
+            preview = plan.preview
+            messages.error(request, "Dữ liệu đã thay đổi từ lần kiểm tra trước; chưa nhập bản ghi nào.")
+        else:
+            safety_name = timezone.now().strftime(
+                "backups/truoc-nhap-excel-%Y%m%d-%H%M%S.zip"
+            )
+            default_storage.save(safety_name, ContentFile(create_backup_bytes()))
+            try:
+                result = import_workbook(data)
+            except (ExcelImportError, DatabaseError, ValidationError, KeyError, ValueError) as exc:
+                messages.error(
+                    request,
+                    f"Không thể nhập Excel: {exc}. Dữ liệu cũ được giữ nguyên.",
+                )
+            else:
+                _clear_excel_import_session(request)
+                messages.success(
+                    request,
+                    "Đã nhập "
+                    f"{result['counts']['people']} người, "
+                    f"{result['counts']['parents']} quan hệ cha/mẹ-con và "
+                    f"{result['counts']['marriages']} quan hệ vợ/chồng. "
+                    "Một bản sao lưu an toàn đã được tạo trước khi nhập.",
+                )
+                return redirect("genealogy:admin_family")
+
+    if preview is None and pending_name:
+        preview = request.session.get("pending_excel_preview")
+    return render(
+        request,
+        "genealogy/import_excel.html",
+        {
+            "form": form,
+            "preview": preview,
+            "has_report": bool(request.session.get("excel_import_report")),
+            "has_pending": bool(request.session.get("pending_excel_import")),
+        },
     )
 
 

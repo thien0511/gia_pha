@@ -1,0 +1,72 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Nhập dữ liệu từ Excel{% endblock %}
+{% block bar_title %}Nhập Excel{% endblock %}
+{% block content %}
+  <header class="page-heading">
+    <p class="eyebrow">Dành cho quản trị viên</p>
+    <h1>Nhập dữ liệu từ Excel</h1>
+    <p class="secondary-text">Thêm nhiều thành viên và quan hệ mà không thay thế dữ liệu đang có.</p>
+  </header>
+
+  <section class="surface-section import-step">
+    <h2>1. Tải mẫu Excel</h2>
+    <p>Chọn mẫu phù hợp, sau đó nhập mỗi người trên một dòng. Không đổi tên sheet hoặc tiêu đề cột.</p>
+    <div class="button-row">
+      <a class="secondary-button" href="{% url 'genealogy:download_excel_import_template' %}?mode=append">Mẫu bổ sung vào cây hiện tại</a>
+      <a class="secondary-button" href="{% url 'genealogy:download_excel_import_template' %}?mode=blank">Mẫu nhập cây mới</a>
+    </div>
+  </section>
+
+  <section class="surface-section import-step">
+    <h2>2. Tải file lên để kiểm tra</h2>
+    <form method="post" enctype="multipart/form-data" class="form-stack">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="upload">
+      <div class="field-group">
+        <label for="{{ form.excel_file.id_for_label }}">{{ form.excel_file.label }}</label>
+        {{ form.excel_file }}
+        {% for error in form.excel_file.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+      <button class="primary-button full-button" type="submit">Kiểm tra file Excel</button>
+    </form>
+  </section>
+
+  {% if preview %}
+    <section class="surface-section import-step">
+      <h2>3. Xem trước kết quả</h2>
+      <dl class="import-summary">
+        <div><dt>Người mới</dt><dd>{{ preview.counts.people }}</dd></div>
+        <div><dt>Quan hệ cha/mẹ-con</dt><dd>{{ preview.counts.parents }}</dd></div>
+        <div><dt>Quan hệ vợ/chồng</dt><dd>{{ preview.counts.marriages }}</dd></div>
+        <div><dt>Lỗi</dt><dd>{{ preview.error_count }}</dd></div>
+        <div><dt>Cảnh báo</dt><dd>{{ preview.warning_count }}</dd></div>
+      </dl>
+
+      {% if preview.issues %}
+        <div class="issue-list" aria-label="Kết quả kiểm tra Excel">
+          {% for issue in preview.issues %}
+            <article class="issue-item {% if issue.level == 'Lỗi' %}issue-error{% else %}issue-warning{% endif %}">
+              <strong>{{ issue.level }} · {{ issue.sheet }}{% if issue.row %}, dòng {{ issue.row }}{% endif %}</strong>
+              <p>{% if issue.column %}Cột “{{ issue.column }}”: {% endif %}{{ issue.message }}</p>
+            </article>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% if has_report %}
+        <a class="secondary-button full-button" href="{% url 'genealogy:download_excel_import_report' %}">Tải báo cáo kiểm tra</a>
+      {% endif %}
+
+      {% if preview.has_errors %}
+        <div class="message message-error"><strong>Chưa thể nhập.</strong> Hãy sửa các lỗi trong Excel rồi tải file lên kiểm tra lại.</div>
+      {% else %}
+        {% if preview.warning_count %}<div class="message message-warning"><strong>Hãy xem lại cảnh báo.</strong> Xác nhận chỉ khi các dòng trên đúng là những người hoặc quan hệ mới.</div>{% endif %}
+        <p class="tree-help">Khi xác nhận, hệ thống sẽ tạo một bản sao lưu an toàn rồi mới nhập dữ liệu.</p>
+        <div class="button-row import-actions">
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel"><button class="secondary-button" type="submit">Hủy</button></form>
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm"><button class="primary-button" type="submit">Xác nhận nhập dữ liệu</button></form>
+        </div>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

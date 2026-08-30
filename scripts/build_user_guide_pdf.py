@@ -67,7 +67,6 @@ class GuideDocTemplate(BaseDocTemplate):
                 self.canv.bookmarkPage(key)
                 self.canv.addOutlineEntry(flowable.getPlainText(), key, level=0, closed=False)
 
-
 def draw_cover_page(canvas, doc):
     canvas.saveState()
     canvas.setTitle(GUIDE_META["title"])
@@ -242,7 +241,7 @@ def callout(label, text, styles, *, warning=False):
             ]
         )
     )
-    return [Spacer(1, 5), table, Spacer(1, 8)]
+    return [KeepTogether([Spacer(1, 5), table, Spacer(1, 8)])]
 
 
 def anchored_heading(text, anchor, styles):
@@ -308,25 +307,21 @@ def build_pdf():
                     numbered_list(section["steps"], styles),
                 ]
             )
-        story.append(KeepTogether(top_blocks))
+        story.extend(top_blocks)
         if section.get("steps"):
             if section.get("bullets"):
-                story.append(
-                    KeepTogether(
-                        [
-                            Paragraph("Các bước thực hiện", styles["h2"]),
-                            numbered_list(section["steps"], styles),
-                        ]
-                    )
-                )
-        if section.get("bullets"):
-            story.append(
-                KeepTogether(
+                story.extend(
                     [
-                        Paragraph("Điểm cần biết", styles["h2"]),
-                        bullet_list(section["bullets"], styles),
+                        Paragraph("Các bước thực hiện", styles["h2"]),
+                        numbered_list(section["steps"], styles),
                     ]
                 )
+        if section.get("bullets"):
+            story.extend(
+                [
+                    Paragraph("Điểm cần biết", styles["h2"]),
+                    bullet_list(section["bullets"], styles),
+                ]
             )
         if section.get("note"):
             story.extend(callout("Ghi nhớ", section["note"], styles))

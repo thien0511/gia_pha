@@ -104,11 +104,30 @@ GUIDE_SECTIONS = [
             "Dùng Chọn làm thủy tổ để đổi điểm bắt đầu của toàn cây.",
             "Chuyển hồ sơ vào thùng rác không xóa vĩnh viễn; có thể Khôi phục từ trang Quản lý dữ liệu.",
         ],
-        "note": "Luôn tìm người trước khi tạo mới. Liên kết hồ sơ đã có an toàn hơn việc tạo một bản trùng tên.",
+    },
+    {
+        "id": "nhap-excel",
+        "title": "7. Nhập nhiều người từ Excel",
+        "summary": "Quản trị viên có thể thêm nhiều thành viên và quan hệ sau một lần kiểm tra.",
+        "admin_only": True,
+        "steps": [
+            "Vào Quản lý dữ liệu, chọn Nhập từ Excel.",
+            "Tải Mẫu bổ sung nếu cây đã có dữ liệu, hoặc Mẫu nhập cây mới nếu bắt đầu từ đầu.",
+            "Nhập mỗi người trên một dòng, rồi khai báo mã tại các sheet Cha mẹ - Con và Vợ chồng.",
+            "Tải file lên, đọc toàn bộ lỗi và cảnh báo; sửa file nếu còn lỗi.",
+            "Chỉ chọn Xác nhận nhập dữ liệu khi số người và quan hệ trong bản xem trước đã đúng.",
+        ],
+        "bullets": [
+            "Mã P... dùng cho người mới; mã HT... trong sheet Danh mục dùng để liên kết người đã có.",
+            "Hệ thống không tự gộp hai người chỉ vì trùng tên hoặc năm sinh.",
+            "File Excel không nhập ảnh đại diện, tài khoản hoặc PIN.",
+            "Trước khi nhập, hệ thống tự tạo một bản sao lưu an toàn.",
+        ],
+        "warning": "Không dùng workbook bên trong ZIP backup làm mẫu nhập và không đổi tên sheet hoặc tiêu đề cột.",
     },
     {
         "id": "tai-khoan",
-        "title": "7. Quản lý tài khoản",
+        "title": "8. Quản lý tài khoản",
         "summary": "Quản trị viên có thể tạo tối đa 10 tài khoản và phân quyền cho từng người.",
         "admin_only": True,
         "bullets": [
@@ -122,7 +141,7 @@ GUIDE_SECTIONS = [
     },
     {
         "id": "sao-luu",
-        "title": "8. Sao lưu và khôi phục",
+        "title": "9. Sao lưu và khôi phục",
         "summary": "Sao lưu hằng tuần giúp bảo vệ dữ liệu và toàn bộ ảnh gia đình.",
         "admin_only": True,
         "steps": [
@@ -141,7 +160,7 @@ GUIDE_SECTIONS = [
     },
     {
         "id": "dang-xuat",
-        "title": "9. Đăng xuất an toàn",
+        "title": "10. Đăng xuất an toàn",
         "summary": "Đăng xuất khi dùng xong, nhất là trên điện thoại hoặc máy tính dùng chung.",
         "steps": [
             "Chọn Trang chủ ở góc trên nếu bạn đang ở màn hình khác.",
@@ -151,7 +170,7 @@ GUIDE_SECTIONS = [
     },
     {
         "id": "su-co",
-        "title": "10. Xử lý sự cố nhanh",
+        "title": "11. Xử lý sự cố nhanh",
         "summary": "Thử các cách dưới đây trước khi nhờ hỗ trợ.",
         "bullets": [
             "Không đăng nhập được: kiểm tra số điện thoại và PIN; nếu đã sai 3 lần, nhờ quản trị viên mở khóa.",
@@ -159,6 +178,7 @@ GUIDE_SECTIONS = [
             "Không tìm thấy người: thử gõ một phần tên hoặc tên không dấu; hồ sơ có thể đang ở thùng rác.",
             "Cây sai nhánh: mở hồ sơ liên quan và kiểm tra quan hệ cha mẹ, vợ/chồng; nhờ quản trị viên sửa liên kết.",
             "Ngày giỗ không xuất hiện: kiểm tra hồ sơ đã có đủ ngày, tháng và loại lịch.",
+            "Excel không nhập được: tải báo cáo kiểm tra, sửa đúng sheet, dòng và cột được báo rồi tải lại file.",
             "Backup báo lỗi: không sửa tệp ZIP; thử một bản sao lưu khác. Dữ liệu hiện tại không đổi nếu kiểm tra thất bại.",
         ],
         "note": "Khi cần hỗ trợ, hãy cho quản trị viên biết bạn đang ở màn hình nào và thông báo lỗi đang thấy.",

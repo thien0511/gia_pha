@@ -22,6 +22,17 @@ urlpatterns = [
     path("people/<uuid:person_id>/", views.person_profile, name="person_profile"),
     path("anniversaries/", views.anniversaries, name="anniversaries"),
     path("admin-family/", views.admin_family, name="admin_family"),
+    path("admin-family/import-excel/", views.excel_import_manage, name="excel_import_manage"),
+    path(
+        "admin-family/import-excel/template/",
+        views.download_excel_import_template,
+        name="download_excel_import_template",
+    ),
+    path(
+        "admin-family/import-excel/report/",
+        views.download_excel_import_report,
+        name="download_excel_import_report",
+    ),
     path("admin-family/add-child/", views.add_child, name="add_child"),
     path("admin-family/<uuid:person_id>/add-child/", views.add_child, name="add_child_for_person"),
     path("admin-family/<uuid:person_id>/edit/", views.edit_person, name="edit_person"),

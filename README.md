@@ -8,6 +8,7 @@ Dự án hướng tới một ứng dụng cây gia phả tiếng Việt đơn g
 - [Kế hoạch triển khai](docs/IMPLEMENTATION_PLAN.md): giả định, quyết định cần chốt, các giai đoạn, tiêu chí hoàn thành, kiểm thử và rủi ro.
 - [Hướng dẫn kiểm chứng mock-up](docs/MOCKUP_TEST_GUIDE.md): kịch bản và phiếu quan sát dành cho thử nghiệm với người cao tuổi.
 - [Hướng dẫn quản trị](docs/ADMIN_GUIDE.md): thiết lập lần đầu, chạy LAN, tài khoản, nhập dữ liệu, backup và xử lý sự cố.
+- [Hướng dẫn sử dụng](docs/HUONG_DAN_SU_DUNG_GIA_PHA.pdf): sổ tay cho thành viên và quản trị viên; cũng có thể mở trực tiếp từ màn hình đăng nhập hoặc Trang chủ.
 - [Phiếu nghiệm thu MVP](docs/USER_ACCEPTANCE_TEST.md): kiểm thử trên điện thoại/máy tính bảng với hai người cao tuổi và quản trị viên.
 
 ## Mock-up tương tác
@@ -58,4 +59,4 @@ Hai tài khoản mẫu dùng cùng thông tin đăng nhập với mock-up. Lện
 
 ## Trạng thái
 
-MVP local đã có đăng nhập số điện thoại/PIN, cây và tìm kiếm, lịch giỗ, quản trị thành viên–quan hệ–tài khoản, xoá mềm, ZIP backup/khôi phục và xuất cây PNG/PDF. PDF được tạo từ chính sơ đồ tương tác đang hiển thị để giữ nguyên bố cục và kiểu dáng. Bộ 55 kiểm thử bao phủ quy mô 200 người, 10 tài khoản, 200 ảnh; cây 200 người được tạo bằng ba truy vấn và trang cây đạt phép đo kỹ thuật ở 390 px và 768 px. Diễn tập backup biệt lập đã đạt. Cổng duyệt còn lại là thử nghiệm trực tiếp với hai người cao tuổi và truy cập từ thiết bị thật trong mạng gia đình.
+MVP local đã có đăng nhập số điện thoại/PIN, cây và tìm kiếm, lịch giỗ, hướng dẫn sử dụng trực tuyến/PDF, quản trị thành viên–quan hệ–tài khoản, xoá mềm, ZIP backup/khôi phục và xuất cây PNG/PDF. PDF sơ đồ được tạo từ chính cây tương tác đang hiển thị để giữ nguyên bố cục và kiểu dáng. Bộ 58 kiểm thử bao phủ quy mô 200 người, 10 tài khoản, 200 ảnh; cây 200 người được tạo bằng ba truy vấn và trang cây đạt phép đo kỹ thuật ở 390 px và 768 px. Diễn tập backup biệt lập đã đạt. Cổng duyệt còn lại là thử nghiệm trực tiếp với hai người cao tuổi và truy cập từ thiết bị thật trong mạng gia đình.

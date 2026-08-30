@@ -12,7 +12,7 @@ from django.db import DatabaseError
 from django.db.models import Q
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.http import Http404, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -30,6 +30,7 @@ from .forms import (
     ResetPinForm,
 )
 from .models import Account, ClanSettings, Marriage, ParentChild, Person
+from .user_guide import GUIDE_META, GUIDE_SECTIONS, QUICK_START
 from .services.calendar import upcoming_anniversaries
 from .services.backup import BackupError, create_backup_bytes, inspect_backup, restore_backup
 from .services.export_tree import build_tree_pdf_from_png, build_tree_png
@@ -103,6 +104,30 @@ def home(request):
         request,
         "genealogy/home.html",
         {"clan_settings": settings, "anniversaries": anniversaries[:3]},
+    )
+
+
+def user_guide(request):
+    return render(
+        request,
+        "genealogy/user_guide.html",
+        {
+            "guide_meta": GUIDE_META,
+            "quick_start": QUICK_START,
+            "guide_sections": GUIDE_SECTIONS,
+        },
+    )
+
+
+def user_guide_pdf(request, download=False):
+    pdf_path = django_settings.BASE_DIR / "docs" / "HUONG_DAN_SU_DUNG_GIA_PHA.pdf"
+    if not pdf_path.is_file():
+        raise Http404
+    return FileResponse(
+        pdf_path.open("rb"),
+        as_attachment=download,
+        filename="huong-dan-su-dung-gia-pha.pdf",
+        content_type="application/pdf",
     )
 
 

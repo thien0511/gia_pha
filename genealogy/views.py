@@ -196,7 +196,7 @@ def family_tree(request):
     context = {
         "clan_settings": settings,
         "focus": focus,
-        "generations": descendant_generations(settings.root_person, max_generations=5),
+        "generations": descendant_generations(settings.root_person),
         "chart_data": chart_data,
         "has_adoptive_relationships": any(
             row["data"].get("adopted") for row in chart_data

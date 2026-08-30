@@ -6,6 +6,9 @@
   var focusName=document.getElementById("treeFocusName");
   var branchExportLink=document.getElementById("treeBranchExportLink");
   var pdfExportButton=document.getElementById("treePdfExportButton");
+  var biographySection=document.getElementById("selectedBiography");
+  var biographyName=document.getElementById("selectedBiographyName");
+  var biographyText=document.getElementById("selectedBiographyText");
   var nearbySection=document.getElementById("nearbyRelationships");
   var nearbyInner=document.getElementById("focusTreeInner");
   var EXPORT_FONT_FAMILY="Genealogy PDF Sans";
@@ -211,6 +214,12 @@
       if(parent.data.gender==="M"){return "Cha nuôi";}
       if(parent.data.gender==="F"){return "Mẹ nuôi";}
       return "Cha/mẹ nuôi";
+    }
+    function renderBiography(id){
+      var person=peopleById[id];
+      if(!person||!biographySection||!biographyName||!biographyText){return;}
+      biographyName.textContent=person.data["full name"];
+      biographyText.textContent=(person.data.biography||"").trim()||"Chưa có thông tin tiểu sử.";
     }
     function renderNearbyRelationships(id){
       var person=peopleById[id];
@@ -626,6 +635,7 @@
       window.history.replaceState(null,"","?focus="+encodeURIComponent(id));
       if(focusName){focusName.textContent=fullName;}
       updateBranchExportLink(id);
+      renderBiography(id);
       renderNearbyRelationships(id);
       status.textContent="Đang chọn "+fullName+". Chạm lại để mở hồ sơ.";
     }

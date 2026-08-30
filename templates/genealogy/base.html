@@ -11,7 +11,7 @@
 </head>
 <body>
   {% include "genealogy/_icons.html" %}
-  <div class="app-shell">
+  <div class="app-shell{% block shell_class %}{% endblock %}">
     {% if user.is_authenticated %}
       <header class="app-bar">
         {% if request.resolver_match.url_name != 'home' %}

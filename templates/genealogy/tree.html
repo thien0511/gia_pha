@@ -2,6 +2,8 @@
 {% load static %}
 {% block title %}Cây gia phả{% endblock %}
 {% block bar_title %}Cây gia phả{% endblock %}
+{% block shell_class %} tree-shell{% endblock %}
+{% block main_class %}tree-page{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'vendor/family-chart/family-chart.css' %}">{% endblock %}
 {% block content %}
   <header class="page-heading"><p class="eyebrow">Nhánh thủy tổ {% if clan_settings.root_person %}{{ clan_settings.root_person.full_name }}{% endif %}</p><h1>Cây gia phả</h1>{% if focus %}<p id="treeFocusLabel" class="secondary-text" aria-live="polite">Đang xem quanh <span id="treeFocusName">{{ focus.full_name }}</span></p>{% endif %}</header>
@@ -23,6 +25,11 @@
       <div id="FamilyChart" class="f3 family-chart-canvas" data-focus-id="{{ focus.pk }}" data-root-id="{% if clan_settings.root_person %}{{ clan_settings.root_person.pk }}{% endif %}" data-profile-url="{% url 'genealogy:person_profile' focus.pk %}"></div>
       <p id="familyChartStatus" class="tree-help" aria-live="polite">Đang tải cây tương tác…</p>
     </section>
+    <section id="selectedBiography" class="person-biography" aria-labelledby="selectedBiographyHeading">
+      <h2 id="selectedBiographyHeading">Tiểu sử</h2>
+      <p id="selectedBiographyName" class="person-biography-name">{{ focus.full_name }}</p>
+      <p id="selectedBiographyText" class="person-biography-text">{{ focus.biography|default:"Chưa có thông tin tiểu sử." }}</p>
+    </section>
     <h2 class="nearby-heading">Quan hệ gần</h2>
     <section id="nearbyRelationships" class="focus-tree" aria-label="Quan hệ quanh {{ focus.full_name }}">
       <div class="focus-tree-inner" id="focusTreeInner">
@@ -40,5 +47,5 @@
   <div id="treePdfCsrfToken" hidden>{% csrf_token %}</div>
   <script src="{% static 'vendor/family-chart/d3.min.js' %}"></script>
   <script src="{% static 'vendor/family-chart/family-chart.min.js' %}"></script>
-  <script src="{% static 'js/family-tree.js' %}?v=24"></script>
+  <script src="{% static 'js/family-tree.js' %}?v=25"></script>
 {% endblock %}

@@ -85,6 +85,7 @@ class ViewTests(TestCase):
             full_name="Nguyễn Văn Thủy Tổ",
             gender=Person.Gender.MALE,
             birth_year=1900,
+            biography="Người khai sáng dòng họ.\nCó nhiều đóng góp cho quê hương.",
             memorial_day=12,
             memorial_month=3,
             memorial_calendar=Person.CalendarType.LUNAR,
@@ -102,6 +103,7 @@ class ViewTests(TestCase):
 
         tree_response = self.client.get(reverse("genealogy:tree"))
         self.assertEqual(tree_response.context["focus"], root)
+        self.assertContains(tree_response, '<div class="app-shell tree-shell">')
         self.assertContains(tree_response, f'data-focus-id="{root.pk}"')
         self.assertContains(tree_response, f'data-root-id="{root.pk}"')
         self.assertContains(
@@ -122,6 +124,16 @@ class ViewTests(TestCase):
             '<section id="nearbyRelationships" class="focus-tree" '
             'aria-label="Quan hệ quanh Nguyễn Văn Thủy Tổ">',
         )
+        response_html = tree_response.content.decode()
+        self.assertLess(
+            response_html.index('id="selectedBiography"'),
+            response_html.index("Quan hệ gần"),
+        )
+        self.assertContains(tree_response, "Người khai sáng dòng họ.")
+        root_chart_row = next(
+            row for row in tree_response.context["chart_data"] if row["id"] == str(root.pk)
+        )
+        self.assertEqual(root_chart_row["data"]["biography"], root.biography)
         self.assertContains(tree_response, "1900/...")
         self.assertContains(tree_response, "Giỗ 12/3")
         self.assertNotContains(tree_response, "Giỗ 12/3 âm lịch")
@@ -148,6 +160,37 @@ class ViewTests(TestCase):
             f'href="{reverse("genealogy:export_tree_png")}?focus={self.father.pk}">'
             "Tải ảnh nhánh này</a>",
         )
+
+    def test_tree_generation_summary_includes_every_generation(self):
+        root = Person.objects.create(full_name="Đời 1", is_clan_member=True)
+        current = root
+        for generation_number in range(2, 8):
+            child = Person.objects.create(
+                full_name=f"Đời {generation_number}",
+                is_clan_member=True,
+            )
+            ParentChild.objects.create(parent=current, child=child)
+            current = child
+        settings = ClanSettings.load()
+        settings.root_person = root
+        settings.save(update_fields=["root_person"])
+        self.login()
+
+        response = self.client.get(reverse("genealogy:tree"))
+
+        self.assertEqual(len(response.context["generations"]), 7)
+        self.assertEqual(response.context["generations"][-1][0], current)
+        self.assertContains(response, "<strong>Đời 7</strong>", html=True)
+
+    def test_tree_script_updates_biography_when_a_card_is_selected(self):
+        script_path = finders.find("js/family-tree.js")
+        self.assertIsNotNone(script_path)
+        with open(script_path, encoding="utf-8") as script_file:
+            script = script_file.read()
+
+        self.assertIn("function renderBiography(id)", script)
+        self.assertIn("biographyText.textContent", script)
+        self.assertIn("renderBiography(id);", script)
 
     def test_login_next_parameter_cannot_redirect_outside_application(self):
         response = self.client.post(

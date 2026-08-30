@@ -99,13 +99,13 @@ def relationships_for(person):
     return {"parents": parents, "children": children, "spouses": spouses}
 
 
-def descendant_generations(root, max_generations=6):
+def descendant_generations(root, max_generations=None):
     if not root:
         return []
     generations = [[root]]
     seen = {root.pk}
     current = [root]
-    for _ in range(max_generations - 1):
+    while current and (max_generations is None or len(generations) < max_generations):
         links = ParentChild.objects.filter(parent__in=current, child__deleted_at__isnull=True).select_related("child")
         next_generation = []
         for link in links.order_by("child__birth_year", "child__full_name"):
@@ -230,6 +230,7 @@ def family_chart_data(root):
                 "data": {
                     "gender": gender,
                     "full name": person.full_name,
+                    "biography": person.biography,
                     "birthday": person.lifespan,
                     "birth year": person.birth_year,
                     "memorial date": person.memorial_date_label,

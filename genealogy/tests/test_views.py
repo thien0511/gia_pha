@@ -483,6 +483,22 @@ class ViewTests(TestCase):
             with self.subTest(filename=filename):
                 self.assertIsNotNone(finders.find(filename))
 
+    def test_tree_pdf_snapshot_normalizes_svg_dimensions_for_mobile(self):
+        script_path = finders.find("js/family-tree.js")
+        self.assertIsNotNone(script_path)
+        with open(script_path, encoding="utf-8") as script_file:
+            script = script_file.read()
+
+        self.assertIn(
+            'clone.setAttribute("preserveAspectRatio","xMinYMin meet")', script
+        )
+        self.assertIn(
+            'clone.style.setProperty("width",naturalWidth+"px","important")', script
+        )
+        self.assertIn(
+            'clone.style.setProperty("height",naturalHeight+"px","important")', script
+        )
+
     def test_tree_pdf_export_rejects_missing_or_non_png_snapshot(self):
         self.login()
         missing = self.client.post(reverse("genealogy:export_tree_pdf"))

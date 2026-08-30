@@ -464,6 +464,18 @@
       clone.setAttribute("viewBox",[
         bounds.left-padding,bounds.top-padding,naturalWidth,naturalHeight
       ].join(" "));
+      clone.setAttribute("preserveAspectRatio","xMinYMin meet");
+      // inlineComputedStyles đã sao chép kích thước viewport hiện tại của SVG.
+      // Trên điện thoại, một số bộ giải mã ảnh ưu tiên width/height trong style
+      // hơn các thuộc tính SVG và kéo giãn ảnh theo viewport hẹp. Đồng bộ cả hai
+      // nguồn kích thước để ảnh raster luôn giữ đúng tỉ lệ của cây tự nhiên.
+      clone.style.setProperty("width",naturalWidth+"px","important");
+      clone.style.setProperty("height",naturalHeight+"px","important");
+      clone.style.setProperty("min-width","0","important");
+      clone.style.setProperty("min-height","0","important");
+      clone.style.setProperty("max-width","none","important");
+      clone.style.setProperty("max-height","none","important");
+      clone.style.setProperty("aspect-ratio","auto","important");
       clone.style.background="transparent";
       appendEmbeddedFonts(clone,exportFonts);
       appendSvgCards(svg,clone,zoom);

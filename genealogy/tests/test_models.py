@@ -221,6 +221,19 @@ class RelationshipValidationTests(TestCase):
 
 
 class FamilyChartCapacityTests(TestCase):
+    def test_lifespan_uses_birth_and_death_year_placeholders(self):
+        cases = (
+            ({"birth_year": 1900, "death_year": 1980}, "1900/1980"),
+            ({"birth_year": 1900}, "1900/..."),
+            ({"death_year": 1980}, ".../1980"),
+            ({}, ".../..."),
+        )
+
+        for years, expected in cases:
+            with self.subTest(years=years):
+                person = Person(full_name="Thành viên", **years)
+                self.assertEqual(person.lifespan, expected)
+
     def test_person_form_allows_499_people_but_rejects_the_501st(self):
         Person.objects.bulk_create(
             [Person(full_name=f"Thành viên {index:03d}") for index in range(MAX_PEOPLE - 1)]
@@ -251,7 +264,7 @@ class FamilyChartCapacityTests(TestCase):
 
         self.assertEqual(
             chart[0]["data"]["memorial date"],
-            "Giỗ 12/3 âm lịch (tháng nhuận)",
+            "Giỗ 12/3 (tháng nhuận)",
         )
 
     def test_tree_memorial_date_is_empty_when_not_recorded(self):

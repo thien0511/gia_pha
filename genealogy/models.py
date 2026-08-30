@@ -151,22 +151,15 @@ class Person(models.Model):
 
     @property
     def lifespan(self):
-        if self.birth_year and self.death_year:
-            return f"{self.birth_year}–{self.death_year}"
-        if self.birth_year:
-            return f"Sinh năm {self.birth_year}"
-        if self.death_year:
-            return f"Mất năm {self.death_year}"
-        return "Chưa rõ năm sinh"
+        birth_year = self.birth_year or "..."
+        death_year = self.death_year or "..."
+        return f"{birth_year}/{death_year}"
 
     @property
     def memorial_date_label(self):
         if not self.memorial_day or not self.memorial_month:
             return ""
-        label = (
-            f"Giỗ {self.memorial_day}/{self.memorial_month} "
-            f"{self.get_memorial_calendar_display().lower()}"
-        )
+        label = f"Giỗ {self.memorial_day}/{self.memorial_month}"
         if self.memorial_is_leap_month:
             label += " (tháng nhuận)"
         return label

@@ -122,7 +122,9 @@ class ViewTests(TestCase):
             '<section id="nearbyRelationships" class="focus-tree" '
             'aria-label="Quan hệ quanh Nguyễn Văn Thủy Tổ">',
         )
-        self.assertContains(tree_response, "Giỗ 12/3 âm lịch")
+        self.assertContains(tree_response, "1900/...")
+        self.assertContains(tree_response, "Giỗ 12/3")
+        self.assertNotContains(tree_response, "Giỗ 12/3 âm lịch")
         self.assertContains(
             tree_response,
             'data-font-regular-url="/static/fonts/Roboto-Regular.ttf"',

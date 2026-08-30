@@ -578,7 +578,10 @@ class ViewTests(TestCase):
         self.assertEqual(marriage.start_year, 1975)
 
     def test_admin_can_convert_marriage_to_parent_child_with_direction(self):
-        child = Person.objects.create(full_name="Nguyễn Văn Người Hai")
+        child = Person.objects.create(
+            full_name="Nguyễn Văn Người Hai",
+            is_clan_member=False,
+        )
         marriage = Marriage.objects.create(spouse_one=self.father, spouse_two=child)
         self.login(phone="0987000000", pin="654321")
 
@@ -604,6 +607,8 @@ class ViewTests(TestCase):
             relationship.relationship_type,
             ParentChild.RelationshipType.ADOPTIVE,
         )
+        child.refresh_from_db()
+        self.assertTrue(child.is_clan_member)
 
     def test_viewer_cannot_edit_or_delete_relationships(self):
         child = Person.objects.create(full_name="Nguyễn Văn Con")

@@ -35,6 +35,39 @@ class RelationshipValidationTests(TestCase):
         with self.assertRaises(ValidationError):
             relation.save()
 
+    def test_child_of_clan_father_is_promoted_to_clan_member(self):
+        father = Person.objects.create(
+            full_name="Nguyễn Văn Cha",
+            gender=Person.Gender.MALE,
+            is_clan_member=True,
+        )
+        former_spouse = Person.objects.create(
+            full_name="Nguyễn Thị Con",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+
+        ParentChild.objects.create(parent=father, child=former_spouse)
+
+        former_spouse.refresh_from_db()
+        self.assertTrue(former_spouse.is_clan_member)
+
+    def test_child_of_non_clan_parent_is_not_promoted(self):
+        outside_parent = Person.objects.create(
+            full_name="Người ngoài họ",
+            gender=Person.Gender.MALE,
+            is_clan_member=False,
+        )
+        child = Person.objects.create(
+            full_name="Người con ngoài họ",
+            is_clan_member=False,
+        )
+
+        ParentChild.objects.create(parent=outside_parent, child=child)
+
+        child.refresh_from_db()
+        self.assertFalse(child.is_clan_member)
+
     def test_family_chart_includes_spouse_but_not_spouse_family(self):
         spouse = Person.objects.create(full_name="Trần Thị D", gender=Person.Gender.FEMALE, is_clan_member=False)
         spouse_parent = Person.objects.create(full_name="Trần Văn E", is_clan_member=False)

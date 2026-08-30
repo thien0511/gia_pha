@@ -8,7 +8,7 @@
     <p class="secondary-text">Đang sửa: {{ relationship.parent.full_name }} → {{ relationship.child.full_name }}</p>
   </header>
   <div class="message message-warning">
-    Thay cha/mẹ hoặc người con có thể làm thay đổi vị trí của cả một nhánh trên cây. Thuộc tính “Thuộc dòng họ” của các hồ sơ sẽ không tự động thay đổi.
+    Thay cha/mẹ hoặc người con có thể làm thay đổi vị trí của cả một nhánh trên cây. Khi người con được nối với một người cha thuộc dòng họ, hệ thống sẽ tự đánh dấu người con là “Thuộc dòng họ”.
   </div>
   <form method="post" class="form-stack">
     {% csrf_token %}

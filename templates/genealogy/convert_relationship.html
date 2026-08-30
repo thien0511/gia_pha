@@ -8,7 +8,7 @@
     <p class="secondary-text">Giữa {{ first_person.full_name }} và {{ second_person.full_name }}</p>
   </header>
   <div class="message message-warning">
-    Liên kết cũ chỉ được gỡ sau khi toàn bộ dữ liệu mới hợp lệ. Thao tác này có thể thay đổi vị trí của một nhánh trên cây; hai hồ sơ vẫn được giữ nguyên.
+    Liên kết cũ chỉ được gỡ sau khi toàn bộ dữ liệu mới hợp lệ. Thao tác này có thể thay đổi vị trí của một nhánh trên cây; hai hồ sơ vẫn được giữ nguyên. Khi đổi sang cha/mẹ-con với người cha thuộc dòng họ, người con sẽ được đánh dấu là “Thuộc dòng họ”.
   </div>
   <form method="post" class="form-stack">
     {% csrf_token %}

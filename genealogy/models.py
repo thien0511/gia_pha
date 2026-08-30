@@ -252,7 +252,15 @@ class ParentChild(models.Model):
 
     def save(self, *args, **kwargs):
         self.full_clean()
-        return super().save(*args, **kwargs)
+        result = super().save(*args, **kwargs)
+        if (
+            self.parent.is_clan_member
+            and self.parent.gender == Person.Gender.MALE
+            and not self.child.is_clan_member
+        ):
+            self.child.is_clan_member = True
+            self.child.save(update_fields=["is_clan_member", "updated_at"])
+        return result
 
     def __str__(self):
         return f"{self.parent} → {self.child} ({self.get_relationship_type_display()})"

@@ -8,7 +8,7 @@
     <p class="secondary-text">Đang sửa: {{ marriage.spouse_one.full_name }} — {{ marriage.spouse_two.full_name }}</p>
   </header>
   <div class="message message-warning">
-    Thay một người trong quan hệ có thể làm thay đổi cách gia đình hiển thị trên cây. Thuộc tính “Thuộc dòng họ” của các hồ sơ sẽ không tự động thay đổi.
+    Thay một người trong quan hệ có thể làm thay đổi cách gia đình hiển thị trên cây. Thuộc tính “Thuộc dòng họ” của các hồ sơ không tự động thay đổi khi chỉ sửa quan hệ vợ/chồng.
   </div>
   <form method="post" class="form-stack">
     {% csrf_token %}

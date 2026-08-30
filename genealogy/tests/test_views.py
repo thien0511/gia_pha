@@ -966,6 +966,25 @@ class ViewTests(TestCase):
         self.assertIn(b"/Interpolate false", response.content)
         self.assertIn(str(self.father.pk)[:8], response["Content-Disposition"])
 
+    def test_tree_pdf_export_normalizes_low_dpi_from_large_branch(self):
+        self.login()
+        source = io.BytesIO()
+        Image.new("RGB", (640, 360), "white").save(source, format="PNG")
+
+        response = self.client.post(
+            reverse("genealogy:export_tree_pdf"),
+            {
+                "tree_image": SimpleUploadedFile(
+                    "large-branch.png", source.getvalue(), content_type="image/png"
+                ),
+                "render_dpi": "36",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b"%PDF"))
+        self.assertIn(b"/MediaBox [0 0 640 360]", response.content)
+
     def test_pdf_export_fonts_are_packaged(self):
         for filename in (
             "fonts/Roboto-Regular.ttf",
@@ -986,11 +1005,25 @@ class ViewTests(TestCase):
             'clone.setAttribute("preserveAspectRatio","xMinYMin meet")', script
         )
         self.assertIn(
-            'clone.style.setProperty("width",naturalWidth+"px","important")', script
+            'clone.style.setProperty("width",rasterWidth+"px","important")', script
         )
         self.assertIn(
-            'clone.style.setProperty("height",naturalHeight+"px","important")', script
+            'clone.style.setProperty("height",rasterHeight+"px","important")', script
         )
+        self.assertIn("dpi:Math.max(72,72*scale)", script)
+
+    def test_tree_pdf_export_waits_for_stable_layout_and_uses_white_background(self):
+        script_path = finders.find("js/family-tree.js")
+        self.assertIsNotNone(script_path)
+        with open(script_path, encoding="utf-8") as script_file:
+            script = script_file.read()
+
+        self.assertIn("function waitForStableTreeLayout()", script)
+        self.assertIn("stableFrames>=3", script)
+        self.assertIn("return waitForStableTreeLayout().then", script)
+        self.assertIn('clone.style.background="#FFFFFF"', script)
+        self.assertIn('context.fillStyle="#FFFFFF"', script)
+        self.assertIn('context.imageSmoothingQuality="high"', script)
 
     def test_tree_pdf_export_rejects_missing_or_non_png_snapshot(self):
         self.login()

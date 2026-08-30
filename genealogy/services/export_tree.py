@@ -275,8 +275,14 @@ def build_tree_pdf_from_png(payload, resolution=144.0):
     """Wrap the browser-rendered tree snapshot in a one-page PDF."""
     if not payload or len(payload) > MAX_PDF_IMAGE_BYTES:
         raise ValueError("Ảnh sơ đồ trống hoặc vượt quá 8 MB.")
-    if not math.isfinite(resolution) or not 72.0 <= resolution <= 288.0:
+    if not math.isfinite(resolution) or not 0.0 < resolution <= 288.0:
         raise ValueError("Độ phân giải PDF không hợp lệ.")
+
+    # Các phiên bản giao diện cũ gửi 72 * scale làm DPI. Với cây lớn,
+    # scale có thể nhỏ hơn 1 để giới hạn canvas, dẫn đến DPI dưới 72.
+    # Chuẩn hóa giá trị đó thay vì từ chối, nhằm giữ trọn sơ đồ trên
+    # một trang PDF và tương thích với client đang bị cache.
+    resolution = max(72.0, resolution)
 
     try:
         with Image.open(io.BytesIO(payload)) as source:

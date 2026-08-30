@@ -417,6 +417,40 @@
       });
       clone.appendChild(cardsGroup);
     }
+    function treeLayoutSignature(){
+      return Array.from(container.querySelectorAll(".card_cont")).map(function(card){
+        var inner=card.querySelector(".card-inner");
+        return [
+          card.style.transform,
+          inner?inner.offsetWidth:0,
+          inner?inner.offsetHeight:0
+        ].join(":");
+      }).join("|");
+    }
+    function waitForStableTreeLayout(){
+      return new Promise(function(resolve,reject){
+        var started=window.performance.now();
+        var previousSignature="";
+        var stableFrames=0;
+        function checkLayout(){
+          var signature=treeLayoutSignature();
+          if(!signature){reject(new Error("Sơ đồ chưa hiển thị xong."));return;}
+          if(container.classList.contains("connectors-ready")&&signature===previousSignature){
+            stableFrames+=1;
+          }else{
+            stableFrames=0;
+          }
+          previousSignature=signature;
+          if(stableFrames>=3){resolve();return;}
+          if(window.performance.now()-started>=6000){
+            reject(new Error("Sơ đồ chưa ổn định. Vui lòng thử lại."));
+            return;
+          }
+          window.requestAnimationFrame(checkLayout);
+        }
+        window.requestAnimationFrame(checkLayout);
+      });
+    }
     function treeSnapshotBlob(exportFonts){
       var svg=container.querySelector("svg.main_svg");
       if(!svg){return Promise.reject(new Error("Không tìm thấy sơ đồ để xuất."));}
@@ -438,10 +472,12 @@
       var padding=32;
       var naturalWidth=Math.max(1,Math.ceil(bounds.right-bounds.left+padding*2));
       var naturalHeight=Math.max(1,Math.ceil(bounds.bottom-bounds.top+padding*2));
-      var maxSide=12000;
-      var maxArea=48_000_000;
+      var maxSide=16000;
+      var maxArea=58_000_000;
       var scale=Math.min(4,maxSide/naturalWidth,maxSide/naturalHeight,Math.sqrt(maxArea/(naturalWidth*naturalHeight)));
       scale=Math.max(0.2,scale);
+      var rasterWidth=Math.max(1,Math.floor(naturalWidth*scale));
+      var rasterHeight=Math.max(1,Math.floor(naturalHeight*scale));
 
       var clone=svg.cloneNode(true);
       inlineComputedStyles(svg,clone);
@@ -459,8 +495,8 @@
       if(viewportRect){viewportRect.remove();}
       clone.setAttribute("xmlns","http://www.w3.org/2000/svg");
       clone.setAttribute("xmlns:xhtml","http://www.w3.org/1999/xhtml");
-      clone.setAttribute("width",String(naturalWidth));
-      clone.setAttribute("height",String(naturalHeight));
+      clone.setAttribute("width",String(rasterWidth));
+      clone.setAttribute("height",String(rasterHeight));
       clone.setAttribute("viewBox",[
         bounds.left-padding,bounds.top-padding,naturalWidth,naturalHeight
       ].join(" "));
@@ -469,14 +505,14 @@
       // Trên điện thoại, một số bộ giải mã ảnh ưu tiên width/height trong style
       // hơn các thuộc tính SVG và kéo giãn ảnh theo viewport hẹp. Đồng bộ cả hai
       // nguồn kích thước để ảnh raster luôn giữ đúng tỉ lệ của cây tự nhiên.
-      clone.style.setProperty("width",naturalWidth+"px","important");
-      clone.style.setProperty("height",naturalHeight+"px","important");
+      clone.style.setProperty("width",rasterWidth+"px","important");
+      clone.style.setProperty("height",rasterHeight+"px","important");
       clone.style.setProperty("min-width","0","important");
       clone.style.setProperty("min-height","0","important");
       clone.style.setProperty("max-width","none","important");
       clone.style.setProperty("max-height","none","important");
       clone.style.setProperty("aspect-ratio","auto","important");
-      clone.style.background="transparent";
+      clone.style.background="#FFFFFF";
       appendEmbeddedFonts(clone,exportFonts);
       appendSvgCards(svg,clone,zoom);
 
@@ -488,13 +524,20 @@
           URL.revokeObjectURL(sourceUrl);
           try{
             var canvas=document.createElement("canvas");
-            canvas.width=Math.max(1,Math.round(naturalWidth*scale));
-            canvas.height=Math.max(1,Math.round(naturalHeight*scale));
+            canvas.width=rasterWidth;
+            canvas.height=rasterHeight;
             var context=canvas.getContext("2d");
-            context.clearRect(0,0,canvas.width,canvas.height);
+            context.fillStyle="#FFFFFF";
+            context.fillRect(0,0,canvas.width,canvas.height);
+            context.imageSmoothingEnabled=true;
+            context.imageSmoothingQuality="high";
             context.drawImage(image,0,0,canvas.width,canvas.height);
             canvas.toBlob(function(blob){
-              if(blob){resolve({blob:blob,dpi:72*scale});}else{reject(new Error("Không tạo được ảnh sơ đồ."));}
+              // Nhánh lớn được thu nhỏ để giữ canvas trong giới hạn trình duyệt.
+              // DPI của PDF không được giảm theo tỉ lệ đó, nếu không backend
+              // sẽ từ chối giá trị dưới 72. Khi scale < 1, giữ 72 DPI sẽ
+              // thu kích thước trang PDF nhưng vẫn bảo toàn toàn bộ sơ đồ.
+              if(blob){resolve({blob:blob,dpi:Math.max(72,72*scale)});}else{reject(new Error("Không tạo được ảnh sơ đồ."));}
             },"image/png");
           }catch(error){
             reject(error);
@@ -513,11 +556,13 @@
       var originalText=pdfExportButton.textContent;
       pdfExportButton.disabled=true;
       pdfExportButton.textContent="Đang tạo PDF…";
-      status.textContent="Đang dựng sơ đồ ở tỉ lệ chuẩn để tạo PDF…";
+      status.textContent="Đang chờ sơ đồ ổn định để tạo PDF…";
       var fontsReady=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();
       Promise.all([fontsReady,loadExportFonts()]).then(function(results){
+        return waitForStableTreeLayout().then(function(){return results[1];});
+      }).then(function(exportFonts){
         routeChildLinksToMothers();
-        return treeSnapshotBlob(results[1]);
+        return treeSnapshotBlob(exportFonts);
       }).then(function(snapshot){
         var formData=new FormData();
         formData.append("tree_image",snapshot.blob,"cay-gia-pha.png");

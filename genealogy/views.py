@@ -646,13 +646,6 @@ def add_relative(request, person_id):
                     spouse_two=relative,
                     wife_order=form.cleaned_data.get("wife_order") or 1,
                 )
-            else:
-                for parent_link in focus_person.parent_links.select_related("parent"):
-                    ParentChild.objects.create(
-                        parent=parent_link.parent,
-                        child=relative,
-                        relationship_type=parent_link.relationship_type,
-                    )
         relation_label = dict(AddRelativeForm.RelationType.choices)[relation].lower()
         messages.success(
             request,

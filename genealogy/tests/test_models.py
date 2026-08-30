@@ -19,9 +19,15 @@ class PhoneNormalizationTests(TestCase):
 
 class RelationshipValidationTests(TestCase):
     def setUp(self):
-        self.grandparent = Person.objects.create(full_name="Nguyễn Văn A")
-        self.parent = Person.objects.create(full_name="Nguyễn Văn B")
-        self.child = Person.objects.create(full_name="Nguyễn Văn C")
+        self.grandparent = Person.objects.create(
+            full_name="Nguyễn Văn A", gender=Person.Gender.MALE
+        )
+        self.parent = Person.objects.create(
+            full_name="Nguyễn Văn B", gender=Person.Gender.MALE
+        )
+        self.child = Person.objects.create(
+            full_name="Nguyễn Văn C", gender=Person.Gender.MALE
+        )
         ParentChild.objects.create(parent=self.grandparent, child=self.parent)
         ParentChild.objects.create(parent=self.parent, child=self.child)
 
@@ -123,14 +129,24 @@ class RelationshipValidationTests(TestCase):
             )
 
     def test_marriage_requires_exactly_one_clan_member(self):
-        clan_person = Person.objects.create(full_name="Người trong họ", is_clan_member=True)
-        another_clan_person = Person.objects.create(
-            full_name="Người cũng trong họ",
+        clan_person = Person.objects.create(
+            full_name="Người trong họ",
+            gender=Person.Gender.MALE,
             is_clan_member=True,
         )
-        outsider = Person.objects.create(full_name="Người ngoài họ", is_clan_member=False)
+        another_clan_person = Person.objects.create(
+            full_name="Người cũng trong họ",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=True,
+        )
+        outsider = Person.objects.create(
+            full_name="Người ngoài họ",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
         another_outsider = Person.objects.create(
             full_name="Người ngoài họ khác",
+            gender=Person.Gender.MALE,
             is_clan_member=False,
         )
 
@@ -147,6 +163,21 @@ class RelationshipValidationTests(TestCase):
 
         marriage = Marriage.objects.create(spouse_one=clan_person, spouse_two=outsider)
         self.assertIsNotNone(marriage.pk)
+
+    def test_marriage_requires_one_man_and_one_woman(self):
+        clan_man = Person.objects.create(
+            full_name="Người nam trong họ",
+            gender=Person.Gender.MALE,
+            is_clan_member=True,
+        )
+        outside_man = Person.objects.create(
+            full_name="Người nam ngoài họ",
+            gender=Person.Gender.MALE,
+            is_clan_member=False,
+        )
+
+        with self.assertRaisesMessage(ValidationError, "một người nam và một người nữ"):
+            Marriage.objects.create(spouse_one=clan_man, spouse_two=outside_man)
 
     def test_family_chart_includes_spouse_but_not_spouse_family(self):
         spouse = Person.objects.create(full_name="Trần Thị D", gender=Person.Gender.FEMALE, is_clan_member=False)

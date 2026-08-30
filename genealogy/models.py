@@ -330,6 +330,13 @@ class Marriage(models.Model):
             return
         if self.spouse_one_id == self.spouse_two_id:
             raise ValidationError("Một người không thể kết hôn với chính mình.")
+        if {self.spouse_one.gender, self.spouse_two.gender} != {
+            Person.Gender.MALE,
+            Person.Gender.FEMALE,
+        }:
+            raise ValidationError(
+                "Quan hệ vợ/chồng phải gồm một người nam và một người nữ."
+            )
         if self.spouse_one.is_clan_member == self.spouse_two.is_clan_member:
             raise ValidationError(
                 "Quan hệ vợ/chồng phải gồm đúng một người thuộc dòng họ "

@@ -31,11 +31,11 @@ Nếu điện thoại không truy cập được, xác nhận Wi-Fi của Window
 1. Đăng nhập bằng tài khoản quản trị.
 2. Chọn **Quản lý dữ liệu → Thêm thành viên** để tạo thủy tổ đầu tiên.
 3. Mở hồ sơ thủy tổ, chọn **Thêm con** hoặc **Thêm người thân**.
-4. Nếu cả hai hồ sơ đã tồn tại, mở một hồ sơ và chọn **Liên kết người đã có**; sau đó chọn người còn lại và quan hệ cha/mẹ, con, vợ/chồng hoặc anh/chị/em.
+4. Nếu cả hai hồ sơ đã tồn tại, mở một hồ sơ và chọn **Liên kết người đã có**; sau đó chọn người còn lại và quan hệ cha/mẹ, con hoặc vợ/chồng. Quan hệ anh/chị/em được hệ thống suy ra khi họ có cha/mẹ chung.
 5. Dùng **Chọn làm thủy tổ** nếu cần đổi điểm bắt đầu của cây.
 6. Dùng **Chỉnh sửa** để thêm ngày sinh–mất, quê quán, ảnh và ngày giỗ.
 
-Không thêm cha mẹ hoặc anh/chị/em của người là vợ/chồng nếu không muốn mở rộng thông tin bên thông gia.
+Không thêm cha mẹ của người là vợ/chồng nếu không muốn mở rộng thông tin bên thông gia.
 
 ### Nhập nhiều người bằng Excel
 

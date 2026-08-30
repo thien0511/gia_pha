@@ -99,7 +99,7 @@ GUIDE_SECTIONS = [
             "Trong mục Quan hệ gia đình, chọn Sửa cạnh một người để sửa hoặc gỡ liên kết đã khai báo.",
         ],
         "bullets": [
-            "Có thể thêm quan hệ cha/mẹ, con, vợ/chồng hoặc anh/chị/em.",
+            "Có thể thêm quan hệ cha/mẹ, con hoặc vợ/chồng; anh/chị/em được suy ra từ cha/mẹ chung.",
             "Có thể đánh dấu quan hệ cha - con là con ruột hoặc con nuôi.",
             "Gỡ một quan hệ không xóa hồ sơ của hai người. Nếu quan hệ bị khai báo sai loại, dùng luồng Thay loại quan hệ và đọc kỹ cảnh báo trước khi xác nhận.",
             "Danh sách liên kết chỉ hiện hồ sơ hợp lệ: vợ/chồng gồm một người trong họ và một người ngoài họ; mỗi người có tối đa một cha ruột, một cha nuôi, một mẹ ruột và một mẹ nuôi.",

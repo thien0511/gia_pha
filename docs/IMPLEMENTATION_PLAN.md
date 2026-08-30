@@ -210,7 +210,7 @@ Workbook và ZIP chứa `schema_version`. Dữ liệu tài khoản không chứa
 - Mock-up tương tác: đã triển khai tại `mockups/index.html` và đã qua kiểm tra kỹ thuật ở 390 px và 768 px.
 - Kiểm chứng với người cao tuổi: chờ thực hiện trên thiết bị thật.
 - Giai đoạn 3 — nền tảng và mô hình dữ liệu: đã triển khai, có migration và kiểm thử tự động.
-- Giai đoạn 4 — trải nghiệm xem và quản trị: đã triển khai chỉnh sửa, xoá mềm, khôi phục, cha/mẹ, vợ/chồng, anh/chị/em, chọn thủy tổ, tài khoản, khóa và đặt lại PIN.
+- Giai đoạn 4 — trải nghiệm xem và quản trị: đã triển khai chỉnh sửa, xoá mềm, khôi phục, cha/mẹ, vợ/chồng, quan hệ anh/chị/em suy ra từ cha/mẹ chung, chọn thủy tổ, tài khoản, khóa và đặt lại PIN.
 - Cây tương tác: đã tích hợp `family-chart` 0.9.0 và D3 7.9.0 đóng gói local; khối quan hệ gần server-rendered được giữ làm fallback dễ đọc.
 - Giai đoạn 5 — lịch âm và backup: danh sách 30 ngày, bộ ngày kiểm chứng, ZIP chứa Excel + ảnh, xem trước, bản an toàn trước khôi phục và rollback giao dịch đã triển khai. Xuất toàn cây hoặc nhánh thành PNG và xuất sơ đồ tương tác đang xem thành PDF đã triển khai, kiểm tra trực quan.
 - Nhập Excel hàng loạt: hai mẫu cây mới/bổ sung, mã tham chiếu người hiện có, xem trước lỗi/cảnh báo, báo cáo Excel, backup an toàn và import giao dịch đã triển khai.

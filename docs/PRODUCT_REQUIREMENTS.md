@@ -88,7 +88,7 @@ Mỗi hồ sơ hỗ trợ:
 
 ### 4.6. Thêm và chỉnh sửa quan hệ
 
-- Từ hồ sơ hiện tại, quản trị viên có thể chọn **Thêm cha/mẹ**, **Thêm vợ/chồng**, **Thêm con** hoặc **Thêm anh/chị/em**.
+- Từ hồ sơ hiện tại, quản trị viên có thể chọn **Thêm cha/mẹ**, **Thêm vợ/chồng** hoặc **Thêm con**. Quan hệ anh/chị/em được suy ra từ cha/mẹ chung, không được lưu thành một loại liên kết riêng.
 - Luồng thêm con có tối đa ba bước chính: thông tin cơ bản, quan hệ, xác nhận.
 - Hệ thống tự tạo các liên kết liên quan; người dùng không tự vẽ đường nối.
 - Cảnh báo quan hệ không hợp lệ, vòng lặp hoặc người có nguy cơ bị nhập trùng.

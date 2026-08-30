@@ -9,6 +9,7 @@ from django.core.files.storage import default_storage
 from django.test import TestCase, override_settings
 from openpyxl import load_workbook
 
+from genealogy.constants import MAX_PEOPLE
 from genealogy.models import Account, ClanSettings, Marriage, ParentChild, Person
 from genealogy.services.backup import WORKBOOK_NAME, create_backup_bytes, inspect_backup, restore_backup
 
@@ -118,6 +119,18 @@ class BackupTests(TestCase):
         self.assertEqual(Person.objects.count(), 200)
         self.assertEqual(Account.objects.count(), 10)
         self.assertEqual(Person.objects.exclude(photo="").count(), 200)
+
+    def test_backup_accepts_500_people(self):
+        Person.objects.bulk_create(
+            [
+                Person(id=uuid.uuid4(), full_name=f"Thành viên {index:03d}")
+                for index in range(MAX_PEOPLE - 2)
+            ]
+        )
+
+        preview = inspect_backup(create_backup_bytes())
+
+        self.assertEqual(preview["counts"]["People"], MAX_PEOPLE)
 
     def test_photo_write_failure_rolls_back_database_and_preserves_old_photo(self):
         old_path = default_storage.save("people/original.png", ContentFile(b"old-photo"))

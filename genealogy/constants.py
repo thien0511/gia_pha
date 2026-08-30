@@ -1,0 +1,1 @@
+MAX_PEOPLE = 500

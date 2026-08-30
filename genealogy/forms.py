@@ -2,6 +2,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from .constants import MAX_PEOPLE
 from .managers import normalize_vietnamese_phone
 from .models import Account, Marriage, ParentChild, Person
 
@@ -101,8 +102,8 @@ class AddChildForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if Person.objects.filter(deleted_at__isnull=True).count() >= 200:
-            raise ValidationError("Cây đã đạt giới hạn 200 người của MVP.")
+        if Person.objects.filter(deleted_at__isnull=True).count() >= MAX_PEOPLE:
+            raise ValidationError(f"Cây đã đạt giới hạn {MAX_PEOPLE} người của MVP.")
         if not cleaned.get("father") and not cleaned.get("mother"):
             raise ValidationError("Cần chọn ít nhất cha hoặc mẹ.")
         return cleaned
@@ -137,8 +138,8 @@ class PersonForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
-        if self.instance._state.adding and Person.objects.filter(deleted_at__isnull=True).count() >= 200:
-            raise ValidationError("Cây đã đạt giới hạn 200 người của MVP.")
+        if self.instance._state.adding and Person.objects.filter(deleted_at__isnull=True).count() >= MAX_PEOPLE:
+            raise ValidationError(f"Cây đã đạt giới hạn {MAX_PEOPLE} người của MVP.")
         return cleaned
 
 
@@ -269,8 +270,8 @@ class AddRelativeForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if Person.objects.filter(deleted_at__isnull=True).count() >= 200:
-            raise ValidationError("Cây đã đạt giới hạn 200 người của MVP.")
+        if Person.objects.filter(deleted_at__isnull=True).count() >= MAX_PEOPLE:
+            raise ValidationError(f"Cây đã đạt giới hạn {MAX_PEOPLE} người của MVP.")
         name = cleaned.get("full_name")
         year = cleaned.get("birth_year")
         if name:

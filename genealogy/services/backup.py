@@ -12,6 +12,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from openpyxl import Workbook, load_workbook
 
+from genealogy.constants import MAX_PEOPLE
 from genealogy.models import Account, ClanSettings, Marriage, ParentChild, Person
 
 
@@ -141,8 +142,11 @@ def inspect_backup(data):
             if backup_schema_version not in SUPPORTED_SCHEMA_VERSIONS:
                 raise BackupError("Phiên bản backup chưa được hỗ trợ.")
             counts = {name: len(_sheet_rows(workbook[name])) for name in REQUIRED_SHEETS if name != "Metadata"}
-            if counts["People"] > 200 or counts["Accounts"] > 10 or counts["Photos"] > 200:
-                raise BackupError("Gói backup vượt giới hạn 200 người, 10 tài khoản hoặc 200 ảnh của MVP.")
+            if counts["People"] > MAX_PEOPLE or counts["Accounts"] > 10 or counts["Photos"] > 200:
+                raise BackupError(
+                    f"Gói backup vượt giới hạn {MAX_PEOPLE} người, "
+                    "10 tài khoản hoặc 200 ảnh của MVP."
+                )
             photo_people = set()
             for photo in _sheet_rows(workbook["Photos"]):
                 archive_path = str(photo.get("archive_path") or "")

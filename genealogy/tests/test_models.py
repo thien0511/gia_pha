@@ -1,6 +1,8 @@
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
+from genealogy.constants import MAX_PEOPLE
+from genealogy.forms import PersonForm
 from genealogy.managers import normalize_vietnamese_phone
 from genealogy.models import Marriage, ParentChild, Person
 from genealogy.services.tree import family_chart_data
@@ -67,6 +69,23 @@ class RelationshipValidationTests(TestCase):
 
 
 class FamilyChartCapacityTests(TestCase):
+    def test_person_form_allows_499_people_but_rejects_the_501st(self):
+        Person.objects.bulk_create(
+            [Person(full_name=f"Thành viên {index:03d}") for index in range(MAX_PEOPLE - 1)]
+        )
+        form_data = {
+            "full_name": "Người thứ 500",
+            "gender": Person.Gender.UNKNOWN,
+            "memorial_calendar": Person.CalendarType.LUNAR,
+        }
+        form = PersonForm(data=form_data)
+        self.assertTrue(form.is_valid(), form.errors)
+
+        Person.objects.create(full_name="Người thứ 500")
+        form = PersonForm(data={**form_data, "full_name": "Người thứ 501"})
+        self.assertFalse(form.is_valid())
+        self.assertIn(f"giới hạn {MAX_PEOPLE} người", form.non_field_errors()[0])
+
     def test_memorial_date_is_serialized_for_tree_cards(self):
         root = Person.objects.create(
             full_name="Thủy tổ",
@@ -154,9 +173,12 @@ class FamilyChartCapacityTests(TestCase):
         )
         self.assertTrue(child_row["data"]["adopted"])
 
-    def test_200_people_are_serialized_in_three_queries(self):
+    def test_500_people_are_serialized_in_three_queries(self):
         root = Person.objects.create(full_name="Thủy tổ")
-        descendants = [Person(full_name=f"Thành viên {index:03d}") for index in range(199)]
+        descendants = [
+            Person(full_name=f"Thành viên {index:03d}")
+            for index in range(MAX_PEOPLE - 1)
+        ]
         Person.objects.bulk_create(descendants)
         descendants = list(Person.objects.exclude(pk=root.pk).order_by("full_name"))
         ParentChild.objects.bulk_create(
@@ -164,5 +186,5 @@ class FamilyChartCapacityTests(TestCase):
         )
         with self.assertNumQueries(3):
             chart = family_chart_data(root)
-        self.assertEqual(len(chart), 200)
+        self.assertEqual(len(chart), MAX_PEOPLE)
         self.assertEqual(chart[0]["id"], str(root.pk))

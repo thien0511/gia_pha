@@ -12,11 +12,11 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.datavalidation import DataValidation
 
+from genealogy.constants import MAX_PEOPLE
 from genealogy.models import ClanSettings, Marriage, ParentChild, Person
 
 
 IMPORT_SCHEMA_VERSION = "1"
-MAX_PEOPLE = 200
 
 GUIDE_SHEET = "Hướng dẫn"
 PEOPLE_SHEET = "Thành viên"

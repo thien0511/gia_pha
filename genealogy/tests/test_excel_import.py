@@ -7,6 +7,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from openpyxl import load_workbook
 
+from genealogy.constants import MAX_PEOPLE
 from genealogy.models import Account, ClanSettings, Marriage, ParentChild, Person
 from genealogy.services.excel_import import (
     GUIDE_SHEET,
@@ -69,6 +70,10 @@ class ExcelImportServiceTests(TestCase):
         self.assertEqual(workbook[LOOKUP_SHEET]["A2"].value, "HT001")
         self.assertEqual(workbook[LOOKUP_SHEET]["D2"].value, str(existing.pk))
         self.assertTrue(workbook[PEOPLE_SHEET].data_validations.count)
+        self.assertEqual(
+            workbook[PEOPLE_SHEET].auto_filter.ref,
+            f"A1:S{MAX_PEOPLE + 1}",
+        )
 
     def test_valid_workbook_imports_people_relationships_and_root(self):
         workbook = fill_valid_family_template(create_import_template_bytes(False))

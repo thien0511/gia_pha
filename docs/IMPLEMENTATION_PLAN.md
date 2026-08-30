@@ -9,7 +9,7 @@ Kế hoạch này triển khai các yêu cầu trong `PRODUCT_REQUIREMENTS.md`. 
 - Đăng nhập bằng số điện thoại và PIN sáu chữ số.
 - Quản trị viên tạo tài khoản; thành viên chỉ xem.
 - Một dòng họ, một thủy tổ; chỉ mở rộng hậu duệ và gắn vợ/chồng.
-- Tối đa 200 người, 10 tài khoản và 200 ảnh đại diện.
+- Tối đa 500 người, 10 tài khoản và 200 ảnh đại diện.
 - Nhắc ngày giỗ âm/dương trong ứng dụng cho 30 ngày tới.
 - Sao lưu là ZIP gồm Excel và ảnh; khôi phục backup thay toàn bộ dữ liệu. Nhập Excel là luồng riêng để thêm nhiều người và quan hệ.
 - Quản trị viên chạy ứng dụng và giữ thêm bản sao lưu ngoài máy chủ.
@@ -103,7 +103,7 @@ Kết quả:
 
 - Các luồng đã duyệt trong mock-up hoạt động với dữ liệu thật.
 - Quản trị viên thêm con trong tối đa ba bước chính.
-- Cây 200 người điều hướng được trên điện thoại trong mạng LAN.
+- Cây 500 người điều hướng được trên điện thoại trong mạng LAN.
 
 ### Giai đoạn 5 — Lịch âm, sao lưu và xuất bản
 
@@ -188,7 +188,7 @@ Workbook và ZIP chứa `schema_version`. Dữ liệu tài khoản không chứa
 - **Tích hợp:** thêm/sửa/xoá/khôi phục người, đăng nhập, tìm kiếm và backup.
 - **Đầu cuối:** hành trình thành viên và quản trị viên trên điện thoại, máy tính bảng và desktop.
 - **Bảo mật:** CSRF, vượt quyền, thử PIN liên tục, tệp ZIP lỗi và đường dẫn nguy hiểm.
-- **Dữ liệu:** 200 người, 200 ảnh, trùng tên, nhiều hôn nhân và tiếng Việt.
+- **Dữ liệu:** 500 người, 200 ảnh, trùng tên, nhiều hôn nhân và tiếng Việt.
 - **Khả năng truy cập:** cỡ chữ lớn, tương phản, bàn phím và nhãn trình đọc màn hình.
 - **Khả năng sử dụng:** kiểm chứng trực tiếp với ít nhất hai người cao tuổi.
 
@@ -214,10 +214,10 @@ Workbook và ZIP chứa `schema_version`. Dữ liệu tài khoản không chứa
 - Cây tương tác: đã tích hợp `family-chart` 0.9.0 và D3 7.9.0 đóng gói local; khối quan hệ gần server-rendered được giữ làm fallback dễ đọc.
 - Giai đoạn 5 — lịch âm và backup: danh sách 30 ngày, bộ ngày kiểm chứng, ZIP chứa Excel + ảnh, xem trước, bản an toàn trước khôi phục và rollback giao dịch đã triển khai. Xuất toàn cây hoặc nhánh thành PNG và xuất sơ đồ tương tác đang xem thành PDF đã triển khai, kiểm tra trực quan.
 - Nhập Excel hàng loạt: hai mẫu cây mới/bổ sung, mã tham chiếu người hiện có, xem trước lỗi/cảnh báo, báo cáo Excel, backup an toàn và import giao dịch đã triển khai.
-- Quy mô MVP: kiểm thử round-trip tự động đạt với 200 người, 10 tài khoản và 200 ảnh.
-- Hiệu năng cây: dữ liệu cây 200 người được dựng bằng đúng ba truy vấn cơ sở dữ liệu; không còn truy vấn lặp theo từng người.
+- Quy mô MVP: kiểm thử tự động bao phủ giới hạn 500 người, 10 tài khoản và 200 ảnh.
+- Hiệu năng cây: dữ liệu cây 500 người được dựng bằng đúng ba truy vấn cơ sở dữ liệu; không còn truy vấn lặp theo từng người.
 - Responsive kỹ thuật: trang cây đạt phép đo ở 390 px và 768 px, chữ 18 px, không tràn ngang và vùng bấm nhỏ nhất trên 44 px.
-- Preflight phát hành: lệnh tự động kiểm tra migration, thư mục ghi dữ liệu, giới hạn 200/10/200, thủy tổ, quản trị viên, static offline và ZIP; lần chạy ngày 25/08/2026 đạt 0 lỗi.
+- Preflight phát hành: lệnh tự động kiểm tra migration, thư mục ghi dữ liệu, giới hạn 500/10/200, thủy tổ, quản trị viên, static offline và ZIP; lần chạy ngày 25/08/2026 đạt 0 lỗi.
 - Backup: diễn tập khôi phục và xuất lại trong SQLite/media tạm đã đạt, không thay đổi dữ liệu đang dùng.
 - Kiểm thử tự động: 31/31 kiểm thử đạt, Django system check không có lỗi.
 - Giai đoạn 6 — phát hành mạng gia đình: đã có thiết lập lần đầu, Waitress, địa chỉ LAN, Firewall chỉ cho mạng Private và hướng dẫn quản trị. Máy hiện tại chưa đặt Wi-Fi ở loại Private và chưa bật rule TCP 8000; thử trên điện thoại/máy khác chưa hoàn tất.

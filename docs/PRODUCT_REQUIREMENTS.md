@@ -15,7 +15,7 @@ Ba ưu tiên cao nhất:
 - Chạy thủ công trên một máy Windows trong mạng Wi-Fi gia đình.
 - Điện thoại, máy tính bảng và máy tính trong cùng mạng truy cập bằng trình duyệt.
 - Chưa mở cổng hoặc publish ứng dụng lên Internet.
-- Phục vụ một dòng họ với tối đa 200 người, 10 tài khoản và 200 ảnh đại diện.
+- Phục vụ một dòng họ với tối đa 500 người, 10 tài khoản và 200 ảnh đại diện.
 - Cây bắt đầu từ một thủy tổ, mở rộng các thế hệ hậu duệ và hiển thị vợ/chồng gắn kèm. Không mở rộng cha mẹ hoặc dòng họ của vợ/chồng.
 - Quản trị viên chịu trách nhiệm chạy ứng dụng và lưu bản sao lưu ra USB hoặc ổ đĩa khác.
 
@@ -116,7 +116,7 @@ Mỗi hồ sơ hỗ trợ:
 - Quản trị viên tải mẫu `.xlsx` dành riêng cho nhập dữ liệu; mẫu cây mới không có tham chiếu hiện hữu, mẫu bổ sung có danh mục người đang có.
 - Workbook gồm hướng dẫn, thành viên, quan hệ cha/mẹ-con, vợ/chồng và danh mục tham chiếu.
 - Phiên bản đầu chỉ thêm người và quan hệ; không sửa, xóa, nhập ảnh, tài khoản hoặc PIN.
-- Hệ thống kiểm tra mã tham chiếu, ngày tháng, dữ liệu bắt buộc, giới hạn 200 người, quan hệ trùng, số cha/mẹ, thứ bậc người vợ và vòng lặp.
+- Hệ thống kiểm tra mã tham chiếu, ngày tháng, dữ liệu bắt buộc, giới hạn 500 người, quan hệ trùng, số cha/mẹ, thứ bậc người vợ và vòng lặp.
 - Người trùng tên hoặc năm sinh chỉ tạo cảnh báo; hệ thống không tự gộp hồ sơ.
 - Trước khi xác nhận, quản trị viên xem số bản ghi, lỗi và cảnh báo, đồng thời có thể tải báo cáo kiểm tra.
 - Import chạy trong một giao dịch: nếu bất kỳ thao tác nào lỗi thì không bản ghi nào được lưu.
@@ -166,7 +166,7 @@ Mỗi hồ sơ hỗ trợ:
 - Người cao tuổi có thể tự đăng nhập, tìm người, xem quan hệ, xem ngày giỗ và quay về trang chủ.
 - Quản trị viên thêm một người con trong tối đa ba bước chính.
 - Thành viên không thể thay đổi dữ liệu bằng giao diện hoặc yêu cầu trực tiếp.
-- Cây 200 người vẫn có thể điều hướng trên điện thoại.
+- Cây 500 người vẫn có thể điều hướng trên điện thoại.
 - Ngày giỗ âm/dương được đối chiếu với bộ ngày kiểm chứng.
 - Xuất và khôi phục thử gói ZIP gồm Excel và ảnh thành công.
 - Không thể vô tình xoá vĩnh viễn dữ liệu.

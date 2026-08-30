@@ -10,6 +10,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.utils import timezone
 
+from genealogy.constants import MAX_PEOPLE
 from genealogy.models import Account, ClanSettings, Person
 from genealogy.services.backup import create_backup_bytes, inspect_backup
 
@@ -59,7 +60,7 @@ class Command(BaseCommand):
         people_count = Person.objects.filter(deleted_at__isnull=True).count()
         account_count = Account.objects.count()
         photo_count = Person.objects.exclude(photo="").count()
-        if people_count <= 200 and account_count <= 10 and photo_count <= 200:
+        if people_count <= MAX_PEOPLE and account_count <= 10 and photo_count <= 200:
             passed(f"Capacity people={people_count}, accounts={account_count}, photos={photo_count}")
         else:
             failed(f"Capacity exceeded people={people_count}, accounts={account_count}, photos={photo_count}")

@@ -8,6 +8,8 @@
   var pdfExportButton=document.getElementById("treePdfExportButton");
   var nearbySection=document.getElementById("nearbyRelationships");
   var nearbyInner=document.getElementById("focusTreeInner");
+  var EXPORT_FONT_FAMILY="Genealogy PDF Sans";
+  var exportFontsPromise=null;
   if(!container||!dataElement||!window.f3){if(status){status.textContent="Không tải được cây tương tác. Quan hệ gần vẫn dùng được bên dưới.";}return;}
   var data=JSON.parse(dataElement.textContent||"[]");
   if(!data.length){status.textContent="Chưa có dữ liệu cây.";return;}
@@ -270,35 +272,88 @@
         cloneNodes[index].setAttribute("style",cssText);
       });
     }
+    function bufferToBase64(buffer){
+      var bytes=new Uint8Array(buffer);
+      var binary="";
+      var chunkSize=0x8000;
+      for(var offset=0;offset<bytes.length;offset+=chunkSize){
+        binary+=String.fromCharCode.apply(null,bytes.subarray(offset,offset+chunkSize));
+      }
+      return window.btoa(binary);
+    }
+    function loadExportFonts(){
+      if(exportFontsPromise){return exportFontsPromise;}
+      var sources=[
+        {url:pdfExportButton&&pdfExportButton.dataset.fontRegularUrl,weight:"400"},
+        {url:pdfExportButton&&pdfExportButton.dataset.fontMediumUrl,weight:"500"},
+        {url:pdfExportButton&&pdfExportButton.dataset.fontBoldUrl,weight:"700"}
+      ];
+      exportFontsPromise=Promise.all(sources.map(function(source){
+        if(!source.url){throw new Error("Thiếu font dùng để xuất PDF.");}
+        return fetch(source.url).then(function(response){
+          if(!response.ok){throw new Error("Không tải được font dùng để xuất PDF.");}
+          return response.arrayBuffer();
+        }).then(function(buffer){
+          return {dataUrl:"data:font/ttf;base64,"+bufferToBase64(buffer),weight:source.weight};
+        });
+      }));
+      return exportFontsPromise;
+    }
     function createSvgElement(name){
       return document.createElementNS("http://www.w3.org/2000/svg",name);
     }
-    function appendRoundedRect(group,rect,style,svgRect,cardScale){
-      var outlineWidth=(parseFloat(style.outlineWidth)||0)*cardScale;
+    function appendEmbeddedFonts(svg,fonts){
+      var definitions=createSvgElement("defs");
+      var style=createSvgElement("style");
+      style.textContent=fonts.map(function(font){
+        return "@font-face{font-family:'"+EXPORT_FONT_FAMILY+"';src:url('"+font.dataUrl+"') format('truetype');font-style:normal;font-weight:"+font.weight+";}";
+      }).join("");
+      definitions.appendChild(style);
+      svg.insertBefore(definitions,svg.firstChild);
+    }
+    function currentTreeZoom(svg){
+      var zoom=window.f3.handlers.getCurrentZoom(svg);
+      if(!zoom||!Number.isFinite(zoom.k)||zoom.k<=0){
+        throw new Error("Không xác định được tỉ lệ sơ đồ.");
+      }
+      return zoom;
+    }
+    function rectInTreeCoordinates(rect,svgRect,zoom){
+      return {
+        left:(rect.left-svgRect.left-zoom.x)/zoom.k,
+        top:(rect.top-svgRect.top-zoom.y)/zoom.k,
+        right:(rect.right-svgRect.left-zoom.x)/zoom.k,
+        bottom:(rect.bottom-svgRect.top-zoom.y)/zoom.k,
+        width:rect.width/zoom.k,
+        height:rect.height/zoom.k
+      };
+    }
+    function appendRoundedRect(group,rect,style){
+      var outlineWidth=parseFloat(style.outlineWidth)||0;
       if(outlineWidth>0&&style.outlineStyle!=="none"){
         var outline=createSvgElement("rect");
-        outline.setAttribute("x",String(rect.left-svgRect.left-outlineWidth/2));
-        outline.setAttribute("y",String(rect.top-svgRect.top-outlineWidth/2));
+        outline.setAttribute("x",String(rect.left-outlineWidth/2));
+        outline.setAttribute("y",String(rect.top-outlineWidth/2));
         outline.setAttribute("width",String(rect.width+outlineWidth));
         outline.setAttribute("height",String(rect.height+outlineWidth));
-        outline.setAttribute("rx",String((parseFloat(style.borderRadius)||0)*cardScale+outlineWidth/2));
+        outline.setAttribute("rx",String((parseFloat(style.borderRadius)||0)+outlineWidth/2));
         outline.setAttribute("fill","none");
         outline.setAttribute("stroke",style.outlineColor);
         outline.setAttribute("stroke-width",String(outlineWidth));
         group.appendChild(outline);
       }
       var background=createSvgElement("rect");
-      background.setAttribute("x",String(rect.left-svgRect.left));
-      background.setAttribute("y",String(rect.top-svgRect.top));
+      background.setAttribute("x",String(rect.left));
+      background.setAttribute("y",String(rect.top));
       background.setAttribute("width",String(rect.width));
       background.setAttribute("height",String(rect.height));
-      background.setAttribute("rx",String((parseFloat(style.borderRadius)||0)*cardScale));
+      background.setAttribute("rx",String(parseFloat(style.borderRadius)||0));
       background.setAttribute("fill",style.backgroundColor);
       background.setAttribute("stroke",style.borderColor);
-      background.setAttribute("stroke-width",String((parseFloat(style.borderWidth)||0)*cardScale));
+      background.setAttribute("stroke-width",String(parseFloat(style.borderWidth)||0));
       group.appendChild(background);
     }
-    function appendElementText(group,element,svgRect,cardScale){
+    function appendElementText(group,element,svgRect,zoom){
       var walker=document.createTreeWalker(element,NodeFilter.SHOW_TEXT);
       var node;
       while((node=walker.nextNode())){
@@ -312,26 +367,27 @@
           range.setEnd(node,index+1);
           var rect=range.getBoundingClientRect();
           if(!rect.width&&!rect.height){continue;}
-          var lineKey=Math.round(rect.top*2)/2;
+          var treeRect=rectInTreeCoordinates(rect,svgRect,zoom);
+          var lineKey=Math.round(treeRect.top*2)/2;
           var last=runs[runs.length-1];
           if(!last||last.lineKey!==lineKey){
             last={lineKey:lineKey,characters:[]};
             runs.push(last);
           }
-          last.characters.push({value:value.charAt(index),rect:rect});
+          last.characters.push({value:value.charAt(index),rect:treeRect});
         }
         runs.forEach(function(run){
           var firstVisible=run.characters.find(function(character){return !/\s/.test(character.value);});
           var textValue=run.characters.map(function(character){return character.value;}).join("").trim();
           if(!firstVisible||!textValue){return;}
-          var fontSize=(parseFloat(style.fontSize)||16)*cardScale;
-          var lineHeight=(parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2||19.2)*cardScale;
+          var fontSize=parseFloat(style.fontSize)||16;
+          var lineHeight=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.2||19.2;
           var text=createSvgElement("text");
-          text.setAttribute("x",String(firstVisible.rect.left-svgRect.left));
-          text.setAttribute("y",String(firstVisible.rect.top-svgRect.top+(lineHeight-fontSize)/2+fontSize*0.82));
+          text.setAttribute("x",String(firstVisible.rect.left));
+          text.setAttribute("y",String(firstVisible.rect.top+(lineHeight-fontSize)/2+fontSize*0.82));
           text.setAttribute("fill",style.color);
           text.setAttribute("stroke","none");
-          text.setAttribute("font-family",style.fontFamily);
+          text.setAttribute("font-family",EXPORT_FONT_FAMILY);
           text.setAttribute("font-size",String(fontSize));
           text.setAttribute("font-style",style.fontStyle);
           text.setAttribute("font-weight",style.fontWeight);
@@ -340,37 +396,41 @@
         });
       }
     }
-    function appendSvgCards(svg,clone){
+    function appendSvgCards(svg,clone,zoom){
       var svgRect=svg.getBoundingClientRect();
       var cardsGroup=createSvgElement("g");
       cardsGroup.setAttribute("class","exported_cards_view");
       container.querySelectorAll(".card-inner").forEach(function(cardInner){
         var cardGroup=createSvgElement("g");
-        var cardRect=cardInner.getBoundingClientRect();
+        var cardRect=rectInTreeCoordinates(cardInner.getBoundingClientRect(),svgRect,zoom);
         var cardStyle=window.getComputedStyle(cardInner);
-        var cardScale=cardRect.width/(parseFloat(cardStyle.width)||cardRect.width);
-        appendRoundedRect(cardGroup,cardRect,cardStyle,svgRect,cardScale);
+        appendRoundedRect(cardGroup,cardRect,cardStyle);
         cardInner.querySelectorAll(".relationship-badge").forEach(function(badge){
-          appendRoundedRect(cardGroup,badge.getBoundingClientRect(),window.getComputedStyle(badge),svgRect,cardScale);
+          appendRoundedRect(
+            cardGroup,
+            rectInTreeCoordinates(badge.getBoundingClientRect(),svgRect,zoom),
+            window.getComputedStyle(badge)
+          );
         });
-        appendElementText(cardGroup,cardInner,svgRect,cardScale);
+        appendElementText(cardGroup,cardInner,svgRect,zoom);
         cardsGroup.appendChild(cardGroup);
       });
       clone.appendChild(cardsGroup);
     }
-    function treeSnapshotBlob(){
+    function treeSnapshotBlob(exportFonts){
       var svg=container.querySelector("svg.main_svg");
       if(!svg){return Promise.reject(new Error("Không tìm thấy sơ đồ để xuất."));}
       var visibleNodes=Array.from(container.querySelectorAll(".card,.links_view path.link"));
       if(!visibleNodes.length){return Promise.reject(new Error("Sơ đồ chưa hiển thị xong."));}
       var svgRect=svg.getBoundingClientRect();
+      var zoom=currentTreeZoom(svg);
       var bounds=visibleNodes.reduce(function(result,node){
-        var rect=node.getBoundingClientRect();
+        var rect=rectInTreeCoordinates(node.getBoundingClientRect(),svgRect,zoom);
         if(!rect.width&&!rect.height){return result;}
-        result.left=Math.min(result.left,rect.left-svgRect.left);
-        result.top=Math.min(result.top,rect.top-svgRect.top);
-        result.right=Math.max(result.right,rect.right-svgRect.left);
-        result.bottom=Math.max(result.bottom,rect.bottom-svgRect.top);
+        result.left=Math.min(result.left,rect.left);
+        result.top=Math.min(result.top,rect.top);
+        result.right=Math.max(result.right,rect.right);
+        result.bottom=Math.max(result.bottom,rect.bottom);
         return result;
       },{left:Infinity,top:Infinity,right:-Infinity,bottom:-Infinity});
       if(!Number.isFinite(bounds.left)){return Promise.reject(new Error("Không đo được sơ đồ."));}
@@ -385,6 +445,11 @@
 
       var clone=svg.cloneNode(true);
       inlineComputedStyles(svg,clone);
+      var cloneView=clone.querySelector(".view");
+      if(cloneView){
+        cloneView.removeAttribute("transform");
+        cloneView.style.setProperty("transform","none","important");
+      }
       var viewportRect=Array.from(clone.children).find(function(child){
         return child.tagName&&child.tagName.toLowerCase()==="rect";
       });
@@ -399,8 +464,21 @@
       clone.setAttribute("viewBox",[
         bounds.left-padding,bounds.top-padding,naturalWidth,naturalHeight
       ].join(" "));
+      clone.setAttribute("preserveAspectRatio","xMinYMin meet");
+      // inlineComputedStyles đã sao chép kích thước viewport hiện tại của SVG.
+      // Trên điện thoại, một số bộ giải mã ảnh ưu tiên width/height trong style
+      // hơn các thuộc tính SVG và kéo giãn ảnh theo viewport hẹp. Đồng bộ cả hai
+      // nguồn kích thước để ảnh raster luôn giữ đúng tỉ lệ của cây tự nhiên.
+      clone.style.setProperty("width",naturalWidth+"px","important");
+      clone.style.setProperty("height",naturalHeight+"px","important");
+      clone.style.setProperty("min-width","0","important");
+      clone.style.setProperty("min-height","0","important");
+      clone.style.setProperty("max-width","none","important");
+      clone.style.setProperty("max-height","none","important");
+      clone.style.setProperty("aspect-ratio","auto","important");
       clone.style.background="transparent";
-      appendSvgCards(svg,clone);
+      appendEmbeddedFonts(clone,exportFonts);
+      appendSvgCards(svg,clone,zoom);
 
       var serialized=new XMLSerializer().serializeToString(clone);
       var sourceUrl=URL.createObjectURL(new Blob([serialized],{type:"image/svg+xml;charset=utf-8"}));
@@ -435,11 +513,11 @@
       var originalText=pdfExportButton.textContent;
       pdfExportButton.disabled=true;
       pdfExportButton.textContent="Đang tạo PDF…";
-      status.textContent="Đang chụp sơ đồ đúng như màn hình để tạo PDF…";
+      status.textContent="Đang dựng sơ đồ ở tỉ lệ chuẩn để tạo PDF…";
       var fontsReady=document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve();
-      fontsReady.then(function(){
+      Promise.all([fontsReady,loadExportFonts()]).then(function(results){
         routeChildLinksToMothers();
-        return treeSnapshotBlob();
+        return treeSnapshotBlob(results[1]);
       }).then(function(snapshot){
         var formData=new FormData();
         formData.append("tree_image",snapshot.blob,"cay-gia-pha.png");
@@ -464,7 +542,7 @@
         link.click();
         link.remove();
         window.setTimeout(function(){URL.revokeObjectURL(url);},1000);
-        status.textContent="Đã tạo PDF từ sơ đồ đang hiển thị.";
+        status.textContent="Đã tạo PDF với font và cỡ chữ chuẩn.";
       }).catch(function(error){
         status.textContent="Không thể xuất PDF: "+error.message;
       }).finally(function(){

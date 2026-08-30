@@ -10,7 +10,7 @@
   <div class="message message-warning">
     Thay một người trong quan hệ có thể làm thay đổi cách gia đình hiển thị trên cây. Thuộc tính “Thuộc dòng họ” của các hồ sơ không tự động thay đổi khi chỉ sửa quan hệ vợ/chồng.
   </div>
-  <form method="post" class="form-stack">
+  <form method="post" class="form-stack" data-relationship-filter-form data-filter-fields="spouse_one,spouse_two">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}

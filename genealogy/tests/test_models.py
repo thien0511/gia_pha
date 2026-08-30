@@ -68,6 +68,86 @@ class RelationshipValidationTests(TestCase):
         child.refresh_from_db()
         self.assertFalse(child.is_clan_member)
 
+    def test_allows_one_biological_and_one_adoptive_father(self):
+        child = Person.objects.create(full_name="Người con")
+        biological_father = Person.objects.create(
+            full_name="Cha ruột",
+            gender=Person.Gender.MALE,
+        )
+        adoptive_father = Person.objects.create(
+            full_name="Cha nuôi",
+            gender=Person.Gender.MALE,
+        )
+
+        ParentChild.objects.create(parent=biological_father, child=child)
+        ParentChild.objects.create(
+            parent=adoptive_father,
+            child=child,
+            relationship_type=ParentChild.RelationshipType.ADOPTIVE,
+        )
+
+        self.assertEqual(child.parent_links.count(), 2)
+
+    def test_rejects_two_biological_fathers(self):
+        child = Person.objects.create(full_name="Người con")
+        first_father = Person.objects.create(full_name="Cha thứ nhất", gender=Person.Gender.MALE)
+        second_father = Person.objects.create(full_name="Cha thứ hai", gender=Person.Gender.MALE)
+        ParentChild.objects.create(parent=first_father, child=child)
+
+        with self.assertRaisesMessage(ValidationError, "một cha ruột"):
+            ParentChild.objects.create(parent=second_father, child=child)
+
+    def test_rejects_two_adoptive_mothers(self):
+        child = Person.objects.create(full_name="Người con")
+        first_mother = Person.objects.create(
+            full_name="Mẹ nuôi thứ nhất",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        second_mother = Person.objects.create(
+            full_name="Mẹ nuôi thứ hai",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        ParentChild.objects.create(
+            parent=first_mother,
+            child=child,
+            relationship_type=ParentChild.RelationshipType.ADOPTIVE,
+        )
+
+        with self.assertRaisesMessage(ValidationError, "một mẹ nuôi"):
+            ParentChild.objects.create(
+                parent=second_mother,
+                child=child,
+                relationship_type=ParentChild.RelationshipType.ADOPTIVE,
+            )
+
+    def test_marriage_requires_exactly_one_clan_member(self):
+        clan_person = Person.objects.create(full_name="Người trong họ", is_clan_member=True)
+        another_clan_person = Person.objects.create(
+            full_name="Người cũng trong họ",
+            is_clan_member=True,
+        )
+        outsider = Person.objects.create(full_name="Người ngoài họ", is_clan_member=False)
+        another_outsider = Person.objects.create(
+            full_name="Người ngoài họ khác",
+            is_clan_member=False,
+        )
+
+        with self.assertRaisesMessage(ValidationError, "đúng một người thuộc dòng họ"):
+            Marriage.objects.create(
+                spouse_one=clan_person,
+                spouse_two=another_clan_person,
+            )
+        with self.assertRaisesMessage(ValidationError, "đúng một người thuộc dòng họ"):
+            Marriage.objects.create(
+                spouse_one=outsider,
+                spouse_two=another_outsider,
+            )
+
+        marriage = Marriage.objects.create(spouse_one=clan_person, spouse_two=outsider)
+        self.assertIsNotNone(marriage.pk)
+
     def test_family_chart_includes_spouse_but_not_spouse_family(self):
         spouse = Person.objects.create(full_name="Trần Thị D", gender=Person.Gender.FEMALE, is_clan_member=False)
         spouse_parent = Person.objects.create(full_name="Trần Văn E", is_clan_member=False)
@@ -85,8 +165,16 @@ class RelationshipValidationTests(TestCase):
 
     def test_rejects_duplicate_wife_order_for_same_husband(self):
         husband = Person.objects.create(full_name="Nguyễn Văn Chồng", gender=Person.Gender.MALE)
-        first_wife = Person.objects.create(full_name="Trần Thị Cả", gender=Person.Gender.FEMALE)
-        second_wife = Person.objects.create(full_name="Lê Thị Hai", gender=Person.Gender.FEMALE)
+        first_wife = Person.objects.create(
+            full_name="Trần Thị Cả",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        second_wife = Person.objects.create(
+            full_name="Lê Thị Hai",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
         Marriage.objects.create(
             spouse_one=husband,
             spouse_two=first_wife,

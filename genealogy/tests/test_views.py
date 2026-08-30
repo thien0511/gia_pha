@@ -251,7 +251,11 @@ class ViewTests(TestCase):
 
     def test_admin_can_link_two_existing_people_as_spouses(self):
         hung = Person.objects.create(full_name="Nguyễn Văn Hùng", gender=Person.Gender.MALE)
-        thoa = Person.objects.create(full_name="Phạm Thị Thoa", gender=Person.Gender.FEMALE)
+        thoa = Person.objects.create(
+            full_name="Phạm Thị Thoa",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
         child = Person.objects.create(full_name="Nguyễn Văn Con", gender=Person.Gender.MALE)
         ParentChild.objects.create(parent=hung, child=child)
         ParentChild.objects.create(parent=thoa, child=child)
@@ -272,8 +276,111 @@ class ViewTests(TestCase):
             {"relation_type": "spouse", "related_person": hung.pk},
         )
         self.assertEqual(duplicate_response.status_code, 200)
-        self.assertContains(duplicate_response, "Hai người này đã có quan hệ vợ/chồng.")
+        self.assertContains(duplicate_response, "lựa chọn hợp lệ")
         self.assertEqual(Marriage.objects.count(), 1)
+
+    def test_link_existing_filters_spouse_candidates_by_clan_membership(self):
+        clan_candidate = Person.objects.create(
+            full_name="Nguyễn Văn Người Trong Họ",
+            is_clan_member=True,
+        )
+        outsider = Person.objects.create(
+            full_name="Trần Thị Người Ngoài Họ",
+            is_clan_member=False,
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.get(
+            reverse("genealogy:link_existing_person", args=[self.father.pk]),
+            {"relation_type": "spouse"},
+        )
+
+        candidate_ids = set(
+            response.context["form"].fields["related_person"].queryset.values_list(
+                "pk", flat=True
+            )
+        )
+        self.assertIn(outsider.pk, candidate_ids)
+        self.assertNotIn(clan_candidate.pk, candidate_ids)
+
+    def test_link_existing_filters_parent_candidates_by_parent_type(self):
+        child = Person.objects.create(full_name="Nguyễn Văn Con")
+        biological_father = Person.objects.create(
+            full_name="Nguyễn Văn Cha Ruột",
+            gender=Person.Gender.MALE,
+        )
+        possible_adoptive_father = Person.objects.create(
+            full_name="Nguyễn Văn Cha Nuôi",
+            gender=Person.Gender.MALE,
+        )
+        possible_mother = Person.objects.create(
+            full_name="Trần Thị Mẹ",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        ParentChild.objects.create(parent=biological_father, child=child)
+        self.login(phone="0987000000", pin="654321")
+        url = reverse("genealogy:link_existing_person", args=[child.pk])
+
+        biological_response = self.client.get(
+            url,
+            {
+                "relation_type": "parent",
+                "parent_child_type": ParentChild.RelationshipType.BIOLOGICAL,
+            },
+        )
+        biological_ids = set(
+            biological_response.context["form"]
+            .fields["related_person"]
+            .queryset.values_list("pk", flat=True)
+        )
+        self.assertNotIn(possible_adoptive_father.pk, biological_ids)
+        self.assertIn(possible_mother.pk, biological_ids)
+
+        adoptive_response = self.client.get(
+            url,
+            {
+                "relation_type": "parent",
+                "parent_child_type": ParentChild.RelationshipType.ADOPTIVE,
+            },
+        )
+        adoptive_ids = set(
+            adoptive_response.context["form"]
+            .fields["related_person"]
+            .queryset.values_list("pk", flat=True)
+        )
+        self.assertIn(possible_adoptive_father.pk, adoptive_ids)
+
+    def test_adding_spouse_to_outsider_creates_clan_member(self):
+        outsider = Person.objects.create(
+            full_name="Trần Thị Người Ngoài",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse("genealogy:add_relative", args=[outsider.pk]),
+            {
+                "relation_type": "spouse",
+                "full_name": "Nguyễn Văn Người Trong Họ",
+                "gender": Person.Gender.MALE,
+                "wife_order": 1,
+                "birth_year": "",
+                "familiar_name": "",
+                "parent_child_type": ParentChild.RelationshipType.BIOLOGICAL,
+            },
+        )
+
+        spouse = Person.objects.get(full_name="Nguyễn Văn Người Trong Họ")
+        self.assertRedirects(
+            response,
+            reverse("genealogy:person_profile", args=[spouse.pk]),
+        )
+        self.assertTrue(spouse.is_clan_member)
+        self.assertTrue(
+            Marriage.objects.filter(spouse_one=outsider, spouse_two=spouse).exists()
+        )
 
     def test_missing_wife_order_uses_next_available_number(self):
         first_wife = Person.objects.create(
@@ -419,19 +526,32 @@ class ViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "tạo vòng lặp")
+        self.assertContains(response, "lựa chọn hợp lệ")
         relationship.refresh_from_db()
         self.assertEqual(relationship.parent, grandparent)
         self.assertEqual(relationship.child, parent)
 
     def test_edit_parent_child_rejects_a_third_parent(self):
-        first_parent = Person.objects.create(full_name="Cha thứ nhất")
-        second_parent = Person.objects.create(full_name="Mẹ thứ hai")
-        old_parent = Person.objects.create(full_name="Cha của người khác")
+        first_parent = Person.objects.create(
+            full_name="Cha ruột",
+            gender=Person.Gender.MALE,
+        )
+        second_parent = Person.objects.create(
+            full_name="Cha nuôi",
+            gender=Person.Gender.MALE,
+        )
+        old_parent = Person.objects.create(
+            full_name="Cha của người khác",
+            gender=Person.Gender.MALE,
+        )
         child = Person.objects.create(full_name="Người đã có hai cha mẹ")
         other_child = Person.objects.create(full_name="Người con khác")
         ParentChild.objects.create(parent=first_parent, child=child)
-        ParentChild.objects.create(parent=second_parent, child=child)
+        ParentChild.objects.create(
+            parent=second_parent,
+            child=child,
+            relationship_type=ParentChild.RelationshipType.ADOPTIVE,
+        )
         relationship = ParentChild.objects.create(parent=old_parent, child=other_child)
         self.login(phone="0987000000", pin="654321")
 
@@ -448,7 +568,7 @@ class ViewTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "đã có đủ hai cha/mẹ")
+        self.assertContains(response, "lựa chọn hợp lệ")
         relationship.refresh_from_db()
         self.assertEqual(relationship.child, other_child)
 
@@ -524,7 +644,11 @@ class ViewTests(TestCase):
         self.assertEqual(Person.objects.count(), people_count)
 
     def test_edit_marriage_rejects_end_year_before_start_year(self):
-        spouse = Person.objects.create(full_name="Trần Thị Vợ", gender=Person.Gender.FEMALE)
+        spouse = Person.objects.create(
+            full_name="Trần Thị Vợ",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
         marriage = Marriage.objects.create(spouse_one=self.father, spouse_two=spouse)
         self.login(phone="0987000000", pin="654321")
 
@@ -565,6 +689,7 @@ class ViewTests(TestCase):
                 "start_year": 1975,
                 "end_year": "",
                 "wife_order": 1,
+                "outside_person": wife.pk,
                 "confirm_change": "on",
             },
         )

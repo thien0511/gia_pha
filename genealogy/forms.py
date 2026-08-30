@@ -7,6 +7,64 @@ from .managers import normalize_vietnamese_phone
 from .models import Account, Marriage, ParentChild, Person
 
 
+def _parent_child_candidate_is_valid(
+    parent,
+    child,
+    relationship_type,
+    *,
+    exclude_pk=None,
+):
+    if parent.pk == child.pk or not parent.can_add_children:
+        return False
+    if (
+        ParentChild.objects.filter(parent=parent, child=child)
+        .exclude(pk=exclude_pk)
+        .exists()
+    ):
+        return False
+    if Marriage.objects.filter(
+        Q(spouse_one=parent, spouse_two=child)
+        | Q(spouse_one=child, spouse_two=parent)
+    ).exists():
+        return False
+    candidate = ParentChild(
+        parent=parent,
+        child=child,
+        relationship_type=relationship_type,
+    )
+    candidate.pk = exclude_pk
+    try:
+        candidate.clean()
+    except ValidationError:
+        return False
+    return True
+
+
+def _marriage_candidate_is_valid(first, second, *, exclude_pk=None):
+    if first.pk == second.pk or first.is_clan_member == second.is_clan_member:
+        return False
+    if (
+        Marriage.objects.filter(
+            Q(spouse_one=first, spouse_two=second)
+            | Q(spouse_one=second, spouse_two=first)
+        )
+        .exclude(pk=exclude_pk)
+        .exists()
+    ):
+        return False
+    if ParentChild.objects.filter(
+        Q(parent=first, child=second) | Q(parent=second, child=first)
+    ).exists():
+        return False
+    return True
+
+
+def _selected_value(form, field_name, fallback=None):
+    if form.is_bound:
+        return form.data.get(form.add_prefix(field_name)) or fallback
+    return form.initial.get(field_name) or fallback
+
+
 class LoginForm(forms.Form):
     phone_number = forms.CharField(label="Số điện thoại", max_length=20)
     pin = forms.CharField(
@@ -311,8 +369,19 @@ class AddRelativeForm(forms.Form):
                             "wife_order",
                             f"{husband.full_name} đã có vợ ở thứ bậc này.",
                         )
-        if relation == self.RelationType.PARENT and self.focus_person.parent_links.count() >= 2:
-            self.add_error("relation_type", "Hồ sơ này đã có đủ hai cha/mẹ. Hãy kiểm tra lại quan hệ hiện có.")
+        if relation == self.RelationType.PARENT and gender:
+            try:
+                ParentChild.validate_parent_slot(
+                    child_id=self.focus_person.pk,
+                    parent_gender=gender,
+                    relationship_type=(
+                        cleaned.get("parent_child_type")
+                        or ParentChild.RelationshipType.BIOLOGICAL
+                    ),
+                )
+            except ValidationError as exc:
+                for message in exc.messages:
+                    self.add_error("parent_child_type", message)
         if relation == self.RelationType.SIBLING and not self.focus_person.parent_links.exists():
             self.add_error("relation_type", "Cần khai báo ít nhất một cha hoặc mẹ trước khi thêm anh/chị/em.")
         return cleaned
@@ -344,10 +413,62 @@ class ParentChildRelationshipForm(forms.ModelForm):
         active_people = Person.objects.filter(deleted_at__isnull=True).order_by(
             "full_name", "birth_year"
         )
-        self.fields["parent"].queryset = active_people
-        self.fields["child"].queryset = active_people
+        selected_type = _selected_value(
+            self,
+            "relationship_type",
+            self.instance.relationship_type
+            if self.instance.pk
+            else ParentChild.RelationshipType.BIOLOGICAL,
+        )
+        selected_parent = _selected_value(
+            self,
+            "parent",
+            self.instance.parent_id if self.instance.pk else None,
+        )
+        selected_child = _selected_value(
+            self,
+            "child",
+            self.instance.child_id if self.instance.pk else None,
+        )
+        selected_parent_id = getattr(selected_parent, "pk", selected_parent)
+        selected_child_id = getattr(selected_child, "pk", selected_child)
+        parent = active_people.filter(pk=selected_parent_id).first()
+        child = active_people.filter(pk=selected_child_id).first()
+
+        valid_parent_ids = []
+        if child:
+            valid_parent_ids = [
+                candidate.pk
+                for candidate in active_people
+                if _parent_child_candidate_is_valid(
+                    candidate,
+                    child,
+                    selected_type,
+                    exclude_pk=self.instance.pk,
+                )
+            ]
+        if self.instance.pk:
+            valid_parent_ids.append(self.instance.parent_id)
+
+        valid_child_ids = []
+        if parent:
+            valid_child_ids = [
+                candidate.pk
+                for candidate in active_people
+                if _parent_child_candidate_is_valid(
+                    parent,
+                    candidate,
+                    selected_type,
+                    exclude_pk=self.instance.pk,
+                )
+            ]
+        if self.instance.pk:
+            valid_child_ids.append(self.instance.child_id)
+
+        self.fields["parent"].queryset = active_people.filter(pk__in=valid_parent_ids)
+        self.fields["child"].queryset = active_people.filter(pk__in=valid_child_ids)
         self.fields["relationship_type"].help_text = (
-            "Chọn Con nuôi nếu đây là quan hệ nhận nuôi."
+            "Mỗi người có tối đa một cha/mẹ ruột và một cha/mẹ nuôi cho từng giới tính."
         )
 
     def clean(self):
@@ -363,14 +484,6 @@ class ParentChildRelationshipForm(forms.ModelForm):
                 "parent",
                 f"Trước mắt không thể thêm con cho {parent.full_name}.",
             )
-
-        other_parent_count = (
-            ParentChild.objects.filter(child=child)
-            .exclude(pk=self.instance.pk)
-            .count()
-        )
-        if other_parent_count >= 2:
-            self.add_error("child", f"{child.full_name} đã có đủ hai cha/mẹ.")
 
         conflicting_marriage = Marriage.objects.filter(
             Q(spouse_one=parent, spouse_two=child)
@@ -422,8 +535,51 @@ class MarriageRelationshipForm(forms.ModelForm):
         active_people = Person.objects.filter(deleted_at__isnull=True).order_by(
             "full_name", "birth_year"
         )
-        self.fields["spouse_one"].queryset = active_people
-        self.fields["spouse_two"].queryset = active_people
+        selected_one = _selected_value(
+            self,
+            "spouse_one",
+            self.instance.spouse_one_id if self.instance.pk else None,
+        )
+        selected_two = _selected_value(
+            self,
+            "spouse_two",
+            self.instance.spouse_two_id if self.instance.pk else None,
+        )
+        selected_one_id = getattr(selected_one, "pk", selected_one)
+        selected_two_id = getattr(selected_two, "pk", selected_two)
+        spouse_one = active_people.filter(pk=selected_one_id).first()
+        spouse_two = active_people.filter(pk=selected_two_id).first()
+
+        valid_one_ids = []
+        if spouse_two:
+            valid_one_ids = [
+                candidate.pk
+                for candidate in active_people
+                if _marriage_candidate_is_valid(
+                    candidate,
+                    spouse_two,
+                    exclude_pk=self.instance.pk,
+                )
+            ]
+        if self.instance.pk:
+            valid_one_ids.append(self.instance.spouse_one_id)
+
+        valid_two_ids = []
+        if spouse_one:
+            valid_two_ids = [
+                candidate.pk
+                for candidate in active_people
+                if _marriage_candidate_is_valid(
+                    spouse_one,
+                    candidate,
+                    exclude_pk=self.instance.pk,
+                )
+            ]
+        if self.instance.pk:
+            valid_two_ids.append(self.instance.spouse_two_id)
+
+        self.fields["spouse_one"].queryset = active_people.filter(pk__in=valid_one_ids)
+        self.fields["spouse_two"].queryset = active_people.filter(pk__in=valid_two_ids)
 
     def clean(self):
         cleaned = super().clean()
@@ -453,6 +609,7 @@ class MarriageRelationshipForm(forms.ModelForm):
 
 
 class ParentChildToMarriageForm(forms.Form):
+    outside_person = forms.ChoiceField(label="Người sẽ là người ngoài dòng họ")
     start_year = forms.IntegerField(
         label="Năm bắt đầu",
         min_value=1800,
@@ -478,6 +635,17 @@ class ParentChildToMarriageForm(forms.Form):
     def __init__(self, *args, **kwargs):
         self.relationship = kwargs.pop("relationship")
         super().__init__(*args, **kwargs)
+        first = self.relationship.parent
+        second = self.relationship.child
+        self.fields["outside_person"].choices = (
+            (str(first.pk), first.full_name),
+            (str(second.pk), second.full_name),
+        )
+        existing_outside = next(
+            (person for person in (first, second) if not person.is_clan_member),
+            second,
+        )
+        self.fields["outside_person"].initial = str(existing_outside.pk)
         husband = self._husband()
         if husband:
             self.fields["wife_order"].initial = Marriage.next_wife_order(husband)
@@ -557,9 +725,6 @@ class MarriageToParentChildForm(forms.Form):
         if not parent.can_add_children:
             self.add_error("parent", f"Trước mắt không thể thêm con cho {parent.full_name}.")
             return cleaned
-        if child.parent_links.count() >= 2:
-            self.add_error("parent", f"{child.full_name} đã có đủ hai cha/mẹ.")
-            return cleaned
         if ParentChild.objects.filter(parent=parent, child=child).exists():
             self.add_error(None, "Hai người này đã có quan hệ cha/mẹ-con.")
             return cleaned
@@ -614,9 +779,67 @@ class LinkExistingPersonForm(forms.Form):
                 for choice in self.RelationType.choices
                 if choice[0] != self.RelationType.CHILD
             )
-        self.fields["related_person"].queryset = Person.objects.filter(
+        selected_relation = _selected_value(
+            self,
+            "relation_type",
+            self.initial.get("relation_type") or self.RelationType.PARENT,
+        )
+        selected_parent_child_type = _selected_value(
+            self,
+            "parent_child_type",
+            self.initial.get("parent_child_type")
+            or ParentChild.RelationshipType.BIOLOGICAL,
+        )
+        active_people = Person.objects.filter(
             deleted_at__isnull=True
         ).exclude(pk=self.focus_person.pk).order_by("full_name", "birth_year")
+        valid_ids = [
+            person.pk
+            for person in active_people
+            if self._candidate_is_valid(
+                person,
+                selected_relation,
+                selected_parent_child_type,
+            )
+        ]
+        self.fields["related_person"].queryset = active_people.filter(pk__in=valid_ids)
+        self.fields["related_person"].help_text = (
+            "Danh sách chỉ hiển thị những người hợp lệ với loại quan hệ đang chọn."
+        )
+
+    def _candidate_is_valid(self, candidate, relation, relationship_type):
+        if relation == self.RelationType.SPOUSE:
+            return _marriage_candidate_is_valid(self.focus_person, candidate)
+        if relation == self.RelationType.PARENT:
+            return _parent_child_candidate_is_valid(
+                candidate,
+                self.focus_person,
+                relationship_type,
+            )
+        if relation == self.RelationType.CHILD:
+            return _parent_child_candidate_is_valid(
+                self.focus_person,
+                candidate,
+                relationship_type,
+            )
+        focus_parent_links = list(
+            self.focus_person.parent_links.select_related("parent")
+        )
+        if not focus_parent_links:
+            return False
+        existing_parent_ids = set(
+            candidate.parent_links.values_list("parent_id", flat=True)
+        )
+        if any(link.parent_id in existing_parent_ids for link in focus_parent_links):
+            return False
+        return all(
+            _parent_child_candidate_is_valid(
+                link.parent,
+                candidate,
+                link.relationship_type,
+            )
+            for link in focus_parent_links
+        )
 
     def clean(self):
         cleaned = super().clean()
@@ -694,11 +917,15 @@ class LinkExistingPersonForm(forms.Form):
             if ParentChild.objects.filter(parent=parent, child=child).exists():
                 self.add_error(None, f"Quan hệ cha/mẹ-con giữa {parent.full_name} và {child.full_name} đã tồn tại.")
                 return cleaned
-            if child.parent_links.count() >= 2:
-                self.add_error("relation_type", f"{child.full_name} đã có đủ hai cha/mẹ.")
-                return cleaned
             try:
-                ParentChild(parent=parent, child=child).clean()
+                ParentChild(
+                    parent=parent,
+                    child=child,
+                    relationship_type=(
+                        cleaned.get("parent_child_type")
+                        or ParentChild.RelationshipType.BIOLOGICAL
+                    ),
+                ).clean()
             except ValidationError as exc:
                 self.add_error(None, exc)
             return cleaned
@@ -716,12 +943,13 @@ class LinkExistingPersonForm(forms.Form):
         if existing_parent_ids.intersection(focus_parents):
             self.add_error(None, "Hai người này đã có quan hệ anh/chị/em.")
             return cleaned
-        if len(existing_parent_ids) + len(focus_parents) > 2:
-            self.add_error("related_person", "Người được chọn đã có cha/mẹ khác; không thể thêm quá hai cha/mẹ.")
-            return cleaned
-        for parent_id in focus_parents:
+        for parent_link in self.focus_person.parent_links.select_related("parent"):
             try:
-                ParentChild(parent_id=parent_id, child=related_person).clean()
+                ParentChild(
+                    parent=parent_link.parent,
+                    child=related_person,
+                    relationship_type=parent_link.relationship_type,
+                ).clean()
             except ValidationError as exc:
                 self.add_error(None, exc)
                 break
@@ -753,9 +981,12 @@ class LinkExistingPersonForm(forms.Form):
                 wife_order=self.cleaned_data.get("wife_order") or 1,
             )
         else:
-            parent_ids = self.focus_person.parent_links.values_list("parent_id", flat=True)
-            for parent_id in parent_ids:
-                ParentChild.objects.create(parent_id=parent_id, child=related_person)
+            for parent_link in self.focus_person.parent_links.select_related("parent"):
+                ParentChild.objects.create(
+                    parent=parent_link.parent,
+                    child=related_person,
+                    relationship_type=parent_link.relationship_type,
+                )
         return related_person
 
 

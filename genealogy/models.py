@@ -229,11 +229,54 @@ class ParentChild(models.Model):
             models.CheckConstraint(condition=~Q(parent=models.F("child")), name="parent_not_self"),
         ]
 
+    @classmethod
+    def validate_parent_slot(
+        cls,
+        *,
+        child_id,
+        parent_gender,
+        relationship_type,
+        exclude_pk=None,
+    ):
+        if parent_gender not in (Person.Gender.MALE, Person.Gender.FEMALE):
+            return
+        same_role_links = cls.objects.filter(
+            child_id=child_id,
+            parent__gender=parent_gender,
+        ).exclude(pk=exclude_pk)
+        role = "cha" if parent_gender == Person.Gender.MALE else "mẹ"
+        role_types = list(same_role_links.values_list("relationship_type", flat=True))
+        if relationship_type in role_types:
+            relationship_label = (
+                "ruột"
+                if relationship_type == cls.RelationshipType.BIOLOGICAL
+                else "nuôi"
+            )
+            raise ValidationError(
+                {
+                    "relationship_type": (
+                        f"Một người chỉ có thể có một {role} {relationship_label}. "
+                        f"Chỉ được có hai {role} khi một người là {role} ruột "
+                        f"và người còn lại là {role} nuôi."
+                    )
+                }
+            )
+        if len(role_types) >= 2:
+            raise ValidationError(
+                f"Một người chỉ có thể có tối đa hai {role}: một {role} ruột và một {role} nuôi."
+            )
+
     def clean(self):
         if not self.parent_id or not self.child_id:
             return
         if self.parent_id == self.child_id:
             raise ValidationError("Một người không thể là cha/mẹ của chính mình.")
+        self.validate_parent_slot(
+            child_id=self.child_id,
+            parent_gender=self.parent.gender,
+            relationship_type=self.relationship_type,
+            exclude_pk=self.pk,
+        )
         frontier = [self.child_id]
         visited = set()
         while frontier:
@@ -287,6 +330,11 @@ class Marriage(models.Model):
             return
         if self.spouse_one_id == self.spouse_two_id:
             raise ValidationError("Một người không thể kết hôn với chính mình.")
+        if self.spouse_one.is_clan_member == self.spouse_two.is_clan_member:
+            raise ValidationError(
+                "Quan hệ vợ/chồng phải gồm đúng một người thuộc dòng họ "
+                "và một người ngoài dòng họ."
+            )
         reverse_exists = Marriage.objects.filter(
             spouse_one_id=self.spouse_two_id, spouse_two_id=self.spouse_one_id
         ).exclude(pk=self.pk).exists()

@@ -149,6 +149,10 @@ Mỗi hồ sơ hỗ trợ:
 - Không cho phép quan hệ cha mẹ tạo vòng lặp.
 - Quan hệ vợ/chồng và cha mẹ-con phải nhất quán ở cả hai phía.
 - Một cặp người không thể đồng thời có quan hệ vợ/chồng và cha mẹ-con; thay loại quan hệ phải được xác nhận và thực hiện nguyên tử.
+- Quan hệ vợ/chồng phải gồm đúng một người thuộc dòng họ và một người ngoài dòng họ.
+- Mỗi người có tối đa một cha ruột và một cha nuôi, đồng thời tối đa một mẹ ruột và một mẹ nuôi.
+- Con của người cha nam thuộc dòng họ được tự động đánh dấu là thuộc dòng họ.
+- Danh sách chọn khi tạo hoặc sửa liên kết chỉ hiển thị những hồ sơ hợp lệ với loại quan hệ đang chọn.
 - Ngày tháng có thể đầy đủ, chỉ có năm hoặc chưa xác định.
 - Chỉ hồ sơ có đủ ngày và tháng giỗ mới xuất hiện trong lịch nhắc.
 - Không xoá vĩnh viễn từ giao diện thông thường.

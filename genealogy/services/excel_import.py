@@ -518,9 +518,10 @@ def _parse_parents(workbook, plan, resolved):
     code_to_id = {
         reference: uuid.UUID(person_id) for reference, person_id in plan.existing_refs.items()
     }
-    parent_counts = {}
-    for child_id in ParentChild.objects.values_list("child_id", flat=True):
-        parent_counts[str(child_id)] = parent_counts.get(str(child_id), 0) + 1
+    parent_slots = {}
+    for existing_link in ParentChild.objects.select_related("parent"):
+        slot = (str(existing_link.child_id), existing_link.parent.gender)
+        parent_slots.setdefault(slot, []).append(existing_link.relationship_type)
 
     for row, values in _records(workbook, PARENT_SHEET, PARENT_HEADERS, plan):
         parent_ref = _code(values["Mã cha/mẹ"])
@@ -548,14 +549,37 @@ def _parse_parents(workbook, plan, resolved):
                 plan, "Lỗi", PARENT_SHEET, row, "Mã cha/mẹ",
                 "Theo quy tắc cây hiện tại, người này không thể được thêm con.",
             )
-        if child_ref:
+        if child_ref and parent_ref in resolved:
             child_key = plan.existing_refs.get(child_ref, child_ref)
-            parent_counts[child_key] = parent_counts.get(child_key, 0) + 1
-            if parent_counts[child_key] > 2:
-                _add_issue(
-                    plan, "Lỗi", PARENT_SHEET, row, "Mã người con",
-                    "Một người không thể có quá hai cha/mẹ trong cây hiện tại.",
-                )
+            parent = resolved[parent_ref]
+            if parent.gender in (Person.Gender.MALE, Person.Gender.FEMALE):
+                slot = (child_key, parent.gender)
+                used_types = parent_slots.setdefault(slot, [])
+                role = "cha" if parent.gender == Person.Gender.MALE else "mẹ"
+                if relationship_type in used_types:
+                    relationship_label = (
+                        "ruột"
+                        if relationship_type == ParentChild.RelationshipType.BIOLOGICAL
+                        else "nuôi"
+                    )
+                    _add_issue(
+                        plan,
+                        "Lỗi",
+                        PARENT_SHEET,
+                        row,
+                        "Loại quan hệ",
+                        f"Một người chỉ có thể có một {role} {relationship_label}.",
+                    )
+                elif len(used_types) >= 2:
+                    _add_issue(
+                        plan,
+                        "Lỗi",
+                        PARENT_SHEET,
+                        row,
+                        "Mã người con",
+                        f"Một người chỉ có thể có tối đa một {role} ruột và một {role} nuôi.",
+                    )
+                used_types.append(relationship_type)
         plan.parents.append(
             ParentInput(row, parent_ref, child_ref, relationship_type)
         )
@@ -629,6 +653,15 @@ def _parse_marriages(workbook, plan, resolved):
         wife_order = requested_order or 1
         if first_ref in resolved and second_ref in resolved:
             first, second = resolved[first_ref], resolved[second_ref]
+            if first.is_clan_member == second.is_clan_member:
+                _add_issue(
+                    plan,
+                    "Lỗi",
+                    MARRIAGE_SHEET,
+                    row,
+                    "",
+                    "Quan hệ vợ/chồng phải gồm đúng một người thuộc dòng họ và một người ngoài dòng họ.",
+                )
             if {first.gender, second.gender} == {Person.Gender.MALE, Person.Gender.FEMALE}:
                 husband_ref = first_ref if first.gender == Person.Gender.MALE else second_ref
                 husband_key = plan.existing_refs.get(husband_ref, husband_ref)

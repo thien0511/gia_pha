@@ -8,7 +8,7 @@
     <p class="secondary-text">Chọn một hồ sơ đang có trong gia phả và xác định quan hệ với {{ person.full_name }}.</p>
   </header>
   <div class="message message-info"><strong>Khi liên kết vợ:</strong> chọn quan hệ “Vợ hoặc chồng”, chọn hồ sơ người vợ, rồi nhập số 1 cho Vợ cả, số 2 cho Vợ 2, ...</div>
-  <form method="post" class="form-stack">
+  <form method="post" class="form-stack" data-relationship-filter-form data-filter-fields="relation_type,parent_child_type">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}

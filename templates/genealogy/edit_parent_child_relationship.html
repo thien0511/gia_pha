@@ -10,7 +10,7 @@
   <div class="message message-warning">
     Thay cha/mẹ hoặc người con có thể làm thay đổi vị trí của cả một nhánh trên cây. Khi người con được nối với một người cha thuộc dòng họ, hệ thống sẽ tự đánh dấu người con là “Thuộc dòng họ”.
   </div>
-  <form method="post" class="form-stack">
+  <form method="post" class="form-stack" data-relationship-filter-form data-filter-fields="parent,child,relationship_type">
     {% csrf_token %}
     {% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}
     {% for field in form %}

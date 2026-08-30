@@ -102,6 +102,8 @@ GUIDE_SECTIONS = [
             "Có thể thêm quan hệ cha/mẹ, con, vợ/chồng hoặc anh/chị/em.",
             "Có thể đánh dấu quan hệ cha - con là con ruột hoặc con nuôi.",
             "Gỡ một quan hệ không xóa hồ sơ của hai người. Nếu quan hệ bị khai báo sai loại, dùng luồng Thay loại quan hệ và đọc kỹ cảnh báo trước khi xác nhận.",
+            "Danh sách liên kết chỉ hiện hồ sơ hợp lệ: vợ/chồng gồm một người trong họ và một người ngoài họ; mỗi người có tối đa một cha ruột, một cha nuôi, một mẹ ruột và một mẹ nuôi.",
+            "Con của người cha nam thuộc dòng họ được tự động đánh dấu là thuộc dòng họ.",
             "Nếu một người có nhiều vợ, dùng Chỉnh thứ bậc để ghi vợ cả, vợ hai và các thứ bậc tiếp theo.",
             "Dùng Chọn làm thủy tổ để đổi điểm bắt đầu của toàn cây.",
             "Chuyển hồ sơ vào thùng rác không xóa vĩnh viễn; có thể Khôi phục từ trang Quản lý dữ liệu.",

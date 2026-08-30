@@ -626,7 +626,9 @@ def add_relative(request, person_id):
                 birth_year=form.cleaned_data["birth_year"],
                 gender=form.cleaned_data["gender"],
                 is_clan_member=(
-                    focus_person.is_clan_member and relation != AddRelativeForm.RelationType.SPOUSE
+                    not focus_person.is_clan_member
+                    if relation == AddRelativeForm.RelationType.SPOUSE
+                    else focus_person.is_clan_member
                 ),
             )
             if relation == AddRelativeForm.RelationType.PARENT:
@@ -646,7 +648,11 @@ def add_relative(request, person_id):
                 )
             else:
                 for parent_link in focus_person.parent_links.select_related("parent"):
-                    ParentChild.objects.create(parent=parent_link.parent, child=relative)
+                    ParentChild.objects.create(
+                        parent=parent_link.parent,
+                        child=relative,
+                        relationship_type=parent_link.relationship_type,
+                    )
         relation_label = dict(AddRelativeForm.RelationType.choices)[relation].lower()
         messages.success(
             request,
@@ -659,7 +665,16 @@ def add_relative(request, person_id):
 @family_admin_required
 def link_existing_person(request, person_id):
     focus_person = get_object_or_404(active_people(), pk=person_id)
-    form = LinkExistingPersonForm(request.POST or None, focus_person=focus_person)
+    initial = {
+        key: request.GET[key]
+        for key in ("relation_type", "parent_child_type")
+        if request.GET.get(key)
+    }
+    form = LinkExistingPersonForm(
+        request.POST or None,
+        focus_person=focus_person,
+        initial=initial,
+    )
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             related_person = form.save()
@@ -685,7 +700,16 @@ def edit_parent_child_relationship(request, person_id, relationship_id):
         Q(parent=person) | Q(child=person),
         pk=relationship_id,
     )
-    form = ParentChildRelationshipForm(request.POST or None, instance=relationship)
+    initial = {
+        key: request.GET[key]
+        for key in ("parent", "child", "relationship_type")
+        if request.GET.get(key)
+    }
+    form = ParentChildRelationshipForm(
+        request.POST or None,
+        instance=relationship,
+        initial=initial,
+    )
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             relationship = form.save()
@@ -743,7 +767,16 @@ def edit_marriage_relationship(request, person_id, marriage_id):
         Q(spouse_one=person) | Q(spouse_two=person),
         pk=marriage_id,
     )
-    form = MarriageRelationshipForm(request.POST or None, instance=marriage)
+    initial = {
+        key: request.GET[key]
+        for key in ("spouse_one", "spouse_two")
+        if request.GET.get(key)
+    }
+    form = MarriageRelationshipForm(
+        request.POST or None,
+        instance=marriage,
+        initial=initial,
+    )
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             marriage = form.save()
@@ -808,8 +841,14 @@ def convert_parent_child_to_marriage(request, person_id, relationship_id):
     if request.method == "POST" and form.is_valid():
         first = relationship.parent
         second = relationship.child
+        outside_person_id = form.cleaned_data["outside_person"]
         with transaction.atomic():
             relationship.delete()
+            for spouse in (first, second):
+                should_be_clan_member = str(spouse.pk) != outside_person_id
+                if spouse.is_clan_member != should_be_clan_member:
+                    spouse.is_clan_member = should_be_clan_member
+                    spouse.save(update_fields=["is_clan_member", "updated_at"])
             Marriage.objects.create(
                 spouse_one=first,
                 spouse_two=second,

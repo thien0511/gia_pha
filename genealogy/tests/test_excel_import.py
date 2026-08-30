@@ -126,6 +126,34 @@ class ExcelImportServiceTests(TestCase):
             import_workbook(payload)
         self.assertEqual(Person.objects.count(), 0)
 
+    def test_two_biological_fathers_are_rejected(self):
+        workbook = fill_valid_family_template(create_import_template_bytes(False))
+        workbook[PEOPLE_SHEET]["D3"] = "Nam"
+        workbook[PEOPLE_SHEET]["E3"] = "Có"
+        for column in range(1, 6):
+            workbook[MARRIAGE_SHEET].cell(2, column, None)
+
+        plan = inspect_import_workbook(workbook_bytes(workbook))
+
+        self.assertTrue(plan.has_errors)
+        self.assertTrue(
+            any("một cha ruột" in issue["message"] for issue in plan.issues)
+        )
+
+    def test_marriage_between_two_clan_members_is_rejected(self):
+        workbook = fill_valid_family_template(create_import_template_bytes(False))
+        workbook[PEOPLE_SHEET]["E3"] = "Có"
+
+        plan = inspect_import_workbook(workbook_bytes(workbook))
+
+        self.assertTrue(plan.has_errors)
+        self.assertTrue(
+            any(
+                "đúng một người thuộc dòng họ" in issue["message"]
+                for issue in plan.issues
+            )
+        )
+
     def test_duplicate_name_is_warning_not_automatic_merge(self):
         Person.objects.create(full_name="Nguyễn Văn Tổ", birth_year=1920)
         workbook = load_workbook(io.BytesIO(create_import_template_bytes(False)))

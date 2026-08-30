@@ -21,6 +21,25 @@
     });
   }
 
+  var relationshipFilterForm=document.querySelector("[data-relationship-filter-form]");
+  if(relationshipFilterForm){
+    var filterFieldNames=(relationshipFilterForm.dataset.filterFields||"")
+      .split(",")
+      .filter(Boolean);
+    var filterFields=filterFieldNames
+      .map(function(name){return relationshipFilterForm.elements[name];})
+      .filter(Boolean);
+    filterFields.forEach(function(field){
+      field.addEventListener("change",function(){
+        var params=new URLSearchParams();
+        filterFields.forEach(function(filterField){
+          if(filterField.value){params.set(filterField.name,filterField.value);}
+        });
+        window.location.search=params.toString();
+      });
+    });
+  }
+
   var wizard=document.getElementById("childWizard");
   if(!wizard){return;}
   var step=1;

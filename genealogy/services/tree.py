@@ -25,6 +25,7 @@ def relationships_for(person):
     parents = []
     for link in parent_links:
         parent = link.parent
+        parent.relationship_id = link.pk
         parent.relationship_is_adoptive = (
             link.relationship_type == ParentChild.RelationshipType.ADOPTIVE
         )
@@ -46,6 +47,7 @@ def relationships_for(person):
     children = []
     for link in child_links:
         child = link.child
+        child.relationship_id = link.pk
         child.relationship_is_adoptive = (
             link.relationship_type == ParentChild.RelationshipType.ADOPTIVE
         )

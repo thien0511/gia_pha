@@ -27,7 +27,11 @@ from .forms import (
     ExcelImportUploadForm,
     LinkExistingPersonForm,
     LoginForm,
+    MarriageRelationshipForm,
+    MarriageToParentChildForm,
     MarriageWifeOrderForm,
+    ParentChildRelationshipForm,
+    ParentChildToMarriageForm,
     PersonForm,
     ResetPinForm,
 )
@@ -670,6 +674,205 @@ def link_existing_person(request, person_id):
         request,
         "genealogy/link_existing_person.html",
         {"form": form, "person": focus_person},
+    )
+
+
+@family_admin_required
+def edit_parent_child_relationship(request, person_id, relationship_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    relationship = get_object_or_404(
+        ParentChild.objects.select_related("parent", "child"),
+        Q(parent=person) | Q(child=person),
+        pk=relationship_id,
+    )
+    form = ParentChildRelationshipForm(request.POST or None, instance=relationship)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            relationship = form.save()
+        messages.success(
+            request,
+            f"Đã cập nhật quan hệ giữa {relationship.parent.full_name} và "
+            f"{relationship.child.full_name}.",
+        )
+        return redirect("genealogy:person_profile", person_id=person.pk)
+    return render(
+        request,
+        "genealogy/edit_parent_child_relationship.html",
+        {"form": form, "person": person, "relationship": relationship},
+    )
+
+
+@family_admin_required
+def delete_parent_child_relationship(request, person_id, relationship_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    relationship = get_object_or_404(
+        ParentChild.objects.select_related("parent", "child"),
+        Q(parent=person) | Q(child=person),
+        pk=relationship_id,
+    )
+    if request.method == "POST":
+        parent_name = relationship.parent.full_name
+        child_name = relationship.child.full_name
+        with transaction.atomic():
+            relationship.delete()
+        messages.success(
+            request,
+            f"Đã gỡ quan hệ cha/mẹ-con giữa {parent_name} và {child_name}. "
+            "Hai hồ sơ vẫn được giữ nguyên.",
+        )
+        return redirect("genealogy:person_profile", person_id=person.pk)
+    return render(
+        request,
+        "genealogy/confirm_delete_relationship.html",
+        {
+            "person": person,
+            "relationship": relationship,
+            "relationship_kind": "parent_child",
+            "first_person": relationship.parent,
+            "second_person": relationship.child,
+            "relationship_label": relationship.get_relationship_type_display(),
+        },
+    )
+
+
+@family_admin_required
+def edit_marriage_relationship(request, person_id, marriage_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    marriage = get_object_or_404(
+        Marriage.objects.select_related("spouse_one", "spouse_two"),
+        Q(spouse_one=person) | Q(spouse_two=person),
+        pk=marriage_id,
+    )
+    form = MarriageRelationshipForm(request.POST or None, instance=marriage)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            marriage = form.save()
+        messages.success(
+            request,
+            f"Đã cập nhật quan hệ vợ/chồng giữa {marriage.spouse_one.full_name} và "
+            f"{marriage.spouse_two.full_name}.",
+        )
+        return redirect("genealogy:person_profile", person_id=person.pk)
+    return render(
+        request,
+        "genealogy/edit_marriage_relationship.html",
+        {"form": form, "person": person, "marriage": marriage},
+    )
+
+
+@family_admin_required
+def delete_marriage_relationship(request, person_id, marriage_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    marriage = get_object_or_404(
+        Marriage.objects.select_related("spouse_one", "spouse_two"),
+        Q(spouse_one=person) | Q(spouse_two=person),
+        pk=marriage_id,
+    )
+    if request.method == "POST":
+        spouse_one_name = marriage.spouse_one.full_name
+        spouse_two_name = marriage.spouse_two.full_name
+        with transaction.atomic():
+            marriage.delete()
+        messages.success(
+            request,
+            f"Đã gỡ quan hệ vợ/chồng giữa {spouse_one_name} và {spouse_two_name}. "
+            "Hai hồ sơ vẫn được giữ nguyên.",
+        )
+        return redirect("genealogy:person_profile", person_id=person.pk)
+    return render(
+        request,
+        "genealogy/confirm_delete_relationship.html",
+        {
+            "person": person,
+            "relationship": marriage,
+            "relationship_kind": "marriage",
+            "first_person": marriage.spouse_one,
+            "second_person": marriage.spouse_two,
+            "relationship_label": "Vợ/chồng",
+        },
+    )
+
+
+@family_admin_required
+def convert_parent_child_to_marriage(request, person_id, relationship_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    relationship = get_object_or_404(
+        ParentChild.objects.select_related("parent", "child"),
+        Q(parent=person) | Q(child=person),
+        pk=relationship_id,
+    )
+    form = ParentChildToMarriageForm(
+        request.POST or None,
+        relationship=relationship,
+    )
+    if request.method == "POST" and form.is_valid():
+        first = relationship.parent
+        second = relationship.child
+        with transaction.atomic():
+            relationship.delete()
+            Marriage.objects.create(
+                spouse_one=first,
+                spouse_two=second,
+                start_year=form.cleaned_data.get("start_year"),
+                end_year=form.cleaned_data.get("end_year"),
+                wife_order=form.cleaned_data["wife_order"],
+            )
+        messages.success(
+            request,
+            f"Đã thay quan hệ cha/mẹ-con giữa {first.full_name} và {second.full_name} "
+            "thành quan hệ vợ/chồng.",
+        )
+        return redirect("genealogy:person_profile", person_id=person.pk)
+    return render(
+        request,
+        "genealogy/convert_relationship.html",
+        {
+            "form": form,
+            "person": person,
+            "first_person": relationship.parent,
+            "second_person": relationship.child,
+            "old_relationship_label": "Cha/mẹ-con",
+            "new_relationship_label": "Vợ/chồng",
+        },
+    )
+
+
+@family_admin_required
+def convert_marriage_to_parent_child(request, person_id, marriage_id):
+    person = get_object_or_404(active_people(), pk=person_id)
+    marriage = get_object_or_404(
+        Marriage.objects.select_related("spouse_one", "spouse_two"),
+        Q(spouse_one=person) | Q(spouse_two=person),
+        pk=marriage_id,
+    )
+    form = MarriageToParentChildForm(request.POST or None, marriage=marriage)
+    if request.method == "POST" and form.is_valid():
+        parent = form.cleaned_data["parent_person"]
+        child = form.cleaned_data["child_person"]
+        with transaction.atomic():
+            marriage.delete()
+            ParentChild.objects.create(
+                parent=parent,
+                child=child,
+                relationship_type=form.cleaned_data["relationship_type"],
+            )
+        messages.success(
+            request,
+            f"Đã thay quan hệ vợ/chồng giữa {parent.full_name} và {child.full_name} "
+            "thành quan hệ cha/mẹ-con.",
+        )
+        return redirect("genealogy:person_profile", person_id=person.pk)
+    return render(
+        request,
+        "genealogy/convert_relationship.html",
+        {
+            "form": form,
+            "person": person,
+            "first_person": marriage.spouse_one,
+            "second_person": marriage.spouse_two,
+            "old_relationship_label": "Vợ/chồng",
+            "new_relationship_label": "Cha/mẹ-con",
+        },
     )
 
 

@@ -53,6 +53,36 @@ urlpatterns = [
         name="link_existing_person",
     ),
     path(
+        "admin-family/<uuid:person_id>/parent-child/<int:relationship_id>/edit/",
+        views.edit_parent_child_relationship,
+        name="edit_parent_child_relationship",
+    ),
+    path(
+        "admin-family/<uuid:person_id>/parent-child/<int:relationship_id>/delete/",
+        views.delete_parent_child_relationship,
+        name="delete_parent_child_relationship",
+    ),
+    path(
+        "admin-family/<uuid:person_id>/parent-child/<int:relationship_id>/convert-to-marriage/",
+        views.convert_parent_child_to_marriage,
+        name="convert_parent_child_to_marriage",
+    ),
+    path(
+        "admin-family/<uuid:person_id>/marriages/<int:marriage_id>/edit/",
+        views.edit_marriage_relationship,
+        name="edit_marriage_relationship",
+    ),
+    path(
+        "admin-family/<uuid:person_id>/marriages/<int:marriage_id>/delete/",
+        views.delete_marriage_relationship,
+        name="delete_marriage_relationship",
+    ),
+    path(
+        "admin-family/<uuid:person_id>/marriages/<int:marriage_id>/convert-to-parent-child/",
+        views.convert_marriage_to_parent_child,
+        name="convert_marriage_to_parent_child",
+    ),
+    path(
         "admin-family/<uuid:person_id>/marriages/<int:marriage_id>/wife-order/",
         views.edit_wife_order,
         name="edit_wife_order",

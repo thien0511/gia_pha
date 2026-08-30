@@ -1,0 +1,29 @@
+{% extends "genealogy/base.html" %}
+{% block title %}Thay loại quan hệ{% endblock %}
+{% block bar_title %}Thay loại quan hệ{% endblock %}
+{% block content %}
+  <header class="page-heading">
+    <p class="eyebrow">Thay đổi quan trọng</p>
+    <h1>Thay {{ old_relationship_label|lower }} thành {{ new_relationship_label|lower }}?</h1>
+    <p class="secondary-text">Giữa {{ first_person.full_name }} và {{ second_person.full_name }}</p>
+  </header>
+  <div class="message message-warning">
+    Liên kết cũ chỉ được gỡ sau khi toàn bộ dữ liệu mới hợp lệ. Thao tác này có thể thay đổi vị trí của một nhánh trên cây; hai hồ sơ vẫn được giữ nguyên.
+  </div>
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="message message-error">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+      <div class="field-group{% if field.name == 'wife_order' %} wife-order-field{% endif %}{% if field.field.widget.input_type == 'checkbox' %} checkbox-field{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<span class="secondary-text">{{ field.help_text }}</span>{% endif %}
+        {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="button-row">
+      <button class="primary-button" type="submit">Xác nhận thay loại quan hệ</button>
+      <a class="secondary-button" href="{% url 'genealogy:person_profile' person.pk %}">Hủy</a>
+    </div>
+  </form>
+{% endblock %}

@@ -35,6 +35,7 @@ Ba ưu tiên cao nhất:
 - Tạo, khóa và đặt lại PIN cho tài khoản.
 - Thêm, chỉnh sửa, xoá mềm và khôi phục thành viên.
 - Quản lý quan hệ cha/mẹ-con và vợ/chồng.
+- Quản trị viên có thể sửa, gỡ hoặc thay loại một quan hệ đã tạo mà không xóa hồ sơ của hai người.
 - Chọn thủy tổ của cây.
 - Quản lý ngày giỗ.
 - Xuất và khôi phục bản sao lưu.
@@ -147,6 +148,7 @@ Mỗi hồ sơ hỗ trợ:
 - Một người không thể là tổ tiên, hậu duệ hoặc vợ/chồng của chính mình.
 - Không cho phép quan hệ cha mẹ tạo vòng lặp.
 - Quan hệ vợ/chồng và cha mẹ-con phải nhất quán ở cả hai phía.
+- Một cặp người không thể đồng thời có quan hệ vợ/chồng và cha mẹ-con; thay loại quan hệ phải được xác nhận và thực hiện nguyên tử.
 - Ngày tháng có thể đầy đủ, chỉ có năm hoặc chưa xác định.
 - Chỉ hồ sơ có đủ ngày và tháng giỗ mới xuất hiện trong lịch nhắc.
 - Không xoá vĩnh viễn từ giao diện thông thường.

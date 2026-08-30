@@ -362,6 +362,264 @@ class ViewTests(TestCase):
         second_marriage.refresh_from_db()
         self.assertEqual(second_marriage.wife_order, 3)
 
+    def test_admin_can_edit_parent_child_relationship_from_profile(self):
+        old_parent = Person.objects.create(full_name="Nguyễn Văn Cha Cũ", gender=Person.Gender.MALE)
+        new_parent = Person.objects.create(full_name="Nguyễn Văn Cha Mới", gender=Person.Gender.MALE)
+        child = Person.objects.create(full_name="Nguyễn Văn Con")
+        relationship = ParentChild.objects.create(parent=old_parent, child=child)
+        edit_url = reverse(
+            "genealogy:edit_parent_child_relationship",
+            args=[child.pk, relationship.pk],
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        profile_response = self.client.get(
+            reverse("genealogy:person_profile", args=[child.pk])
+        )
+        self.assertContains(profile_response, edit_url)
+
+        response = self.client.post(
+            edit_url,
+            {
+                "parent": new_parent.pk,
+                "child": child.pk,
+                "relationship_type": ParentChild.RelationshipType.ADOPTIVE,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("genealogy:person_profile", args=[child.pk]),
+        )
+        relationship.refresh_from_db()
+        self.assertEqual(relationship.parent, new_parent)
+        self.assertEqual(
+            relationship.relationship_type,
+            ParentChild.RelationshipType.ADOPTIVE,
+        )
+
+    def test_edit_parent_child_rejects_cycle_and_keeps_original_relationship(self):
+        grandparent = Person.objects.create(full_name="Nguyễn Văn Ông")
+        parent = Person.objects.create(full_name="Nguyễn Văn Cha")
+        child = Person.objects.create(full_name="Nguyễn Văn Con")
+        relationship = ParentChild.objects.create(parent=grandparent, child=parent)
+        ParentChild.objects.create(parent=parent, child=child)
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse(
+                "genealogy:edit_parent_child_relationship",
+                args=[parent.pk, relationship.pk],
+            ),
+            {
+                "parent": child.pk,
+                "child": parent.pk,
+                "relationship_type": ParentChild.RelationshipType.BIOLOGICAL,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "tạo vòng lặp")
+        relationship.refresh_from_db()
+        self.assertEqual(relationship.parent, grandparent)
+        self.assertEqual(relationship.child, parent)
+
+    def test_edit_parent_child_rejects_a_third_parent(self):
+        first_parent = Person.objects.create(full_name="Cha thứ nhất")
+        second_parent = Person.objects.create(full_name="Mẹ thứ hai")
+        old_parent = Person.objects.create(full_name="Cha của người khác")
+        child = Person.objects.create(full_name="Người đã có hai cha mẹ")
+        other_child = Person.objects.create(full_name="Người con khác")
+        ParentChild.objects.create(parent=first_parent, child=child)
+        ParentChild.objects.create(parent=second_parent, child=child)
+        relationship = ParentChild.objects.create(parent=old_parent, child=other_child)
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse(
+                "genealogy:edit_parent_child_relationship",
+                args=[old_parent.pk, relationship.pk],
+            ),
+            {
+                "parent": old_parent.pk,
+                "child": child.pk,
+                "relationship_type": ParentChild.RelationshipType.BIOLOGICAL,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "đã có đủ hai cha/mẹ")
+        relationship.refresh_from_db()
+        self.assertEqual(relationship.child, other_child)
+
+    def test_admin_can_remove_parent_child_relationship_without_deleting_people(self):
+        parent = Person.objects.create(full_name="Nguyễn Văn Cha")
+        child = Person.objects.create(full_name="Nguyễn Văn Con")
+        relationship = ParentChild.objects.create(parent=parent, child=child)
+        people_count = Person.objects.count()
+        delete_url = reverse(
+            "genealogy:delete_parent_child_relationship",
+            args=[child.pk, relationship.pk],
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        confirm_response = self.client.get(delete_url)
+        self.assertContains(confirm_response, "Hồ sơ của cả hai người vẫn được giữ nguyên")
+        response = self.client.post(delete_url)
+
+        self.assertRedirects(
+            response,
+            reverse("genealogy:person_profile", args=[child.pk]),
+        )
+        self.assertFalse(ParentChild.objects.filter(pk=relationship.pk).exists())
+        self.assertEqual(Person.objects.count(), people_count)
+
+    def test_admin_can_edit_and_remove_marriage_relationship(self):
+        first_spouse = Person.objects.create(
+            full_name="Trần Thị Cũ",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        new_spouse = Person.objects.create(
+            full_name="Lê Thị Mới",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        marriage = Marriage.objects.create(
+            spouse_one=self.father,
+            spouse_two=first_spouse,
+        )
+        edit_url = reverse(
+            "genealogy:edit_marriage_relationship",
+            args=[self.father.pk, marriage.pk],
+        )
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            edit_url,
+            {
+                "spouse_one": self.father.pk,
+                "spouse_two": new_spouse.pk,
+                "start_year": 1980,
+                "end_year": 2000,
+                "wife_order": 2,
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("genealogy:person_profile", args=[self.father.pk]),
+        )
+        marriage.refresh_from_db()
+        self.assertEqual(marriage.spouse_two, new_spouse)
+        self.assertEqual((marriage.start_year, marriage.end_year, marriage.wife_order), (1980, 2000, 2))
+
+        people_count = Person.objects.count()
+        delete_url = reverse(
+            "genealogy:delete_marriage_relationship",
+            args=[self.father.pk, marriage.pk],
+        )
+        self.client.post(delete_url)
+        self.assertFalse(Marriage.objects.filter(pk=marriage.pk).exists())
+        self.assertEqual(Person.objects.count(), people_count)
+
+    def test_edit_marriage_rejects_end_year_before_start_year(self):
+        spouse = Person.objects.create(full_name="Trần Thị Vợ", gender=Person.Gender.FEMALE)
+        marriage = Marriage.objects.create(spouse_one=self.father, spouse_two=spouse)
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse(
+                "genealogy:edit_marriage_relationship",
+                args=[self.father.pk, marriage.pk],
+            ),
+            {
+                "spouse_one": self.father.pk,
+                "spouse_two": spouse.pk,
+                "start_year": 2000,
+                "end_year": 1999,
+                "wife_order": 1,
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Năm kết thúc không được nhỏ hơn năm bắt đầu")
+        marriage.refresh_from_db()
+        self.assertIsNone(marriage.start_year)
+
+    def test_admin_can_convert_parent_child_to_marriage_atomically(self):
+        wife = Person.objects.create(
+            full_name="Trần Thị Người Hai",
+            gender=Person.Gender.FEMALE,
+            is_clan_member=False,
+        )
+        relationship = ParentChild.objects.create(parent=self.father, child=wife)
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse(
+                "genealogy:convert_parent_child_to_marriage",
+                args=[self.father.pk, relationship.pk],
+            ),
+            {
+                "start_year": 1975,
+                "end_year": "",
+                "wife_order": 1,
+                "confirm_change": "on",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("genealogy:person_profile", args=[self.father.pk]),
+        )
+        self.assertFalse(ParentChild.objects.filter(pk=relationship.pk).exists())
+        marriage = Marriage.objects.get(spouse_one=self.father, spouse_two=wife)
+        self.assertEqual(marriage.start_year, 1975)
+
+    def test_admin_can_convert_marriage_to_parent_child_with_direction(self):
+        child = Person.objects.create(full_name="Nguyễn Văn Người Hai")
+        marriage = Marriage.objects.create(spouse_one=self.father, spouse_two=child)
+        self.login(phone="0987000000", pin="654321")
+
+        response = self.client.post(
+            reverse(
+                "genealogy:convert_marriage_to_parent_child",
+                args=[self.father.pk, marriage.pk],
+            ),
+            {
+                "parent": self.father.pk,
+                "relationship_type": ParentChild.RelationshipType.ADOPTIVE,
+                "confirm_change": "on",
+            },
+        )
+
+        self.assertRedirects(
+            response,
+            reverse("genealogy:person_profile", args=[self.father.pk]),
+        )
+        self.assertFalse(Marriage.objects.filter(pk=marriage.pk).exists())
+        relationship = ParentChild.objects.get(parent=self.father, child=child)
+        self.assertEqual(
+            relationship.relationship_type,
+            ParentChild.RelationshipType.ADOPTIVE,
+        )
+
+    def test_viewer_cannot_edit_or_delete_relationships(self):
+        child = Person.objects.create(full_name="Nguyễn Văn Con")
+        relationship = ParentChild.objects.create(parent=self.father, child=child)
+        self.login()
+
+        for url_name in (
+            "edit_parent_child_relationship",
+            "delete_parent_child_relationship",
+            "convert_parent_child_to_marriage",
+        ):
+            response = self.client.get(
+                reverse(f"genealogy:{url_name}", args=[self.father.pk, relationship.pk])
+            )
+            self.assertRedirects(response, reverse("genealogy:home"))
+
     def test_profile_hides_wife_rank_when_husband_has_only_one_wife(self):
         wife = Person.objects.create(
             full_name="Trần Thị Duy Nhất",

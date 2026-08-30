@@ -323,6 +323,253 @@ class ExistingPersonChoiceField(forms.ModelChoiceField):
         return f"{person.full_name} — {person.lifespan}"
 
 
+class ParentChildRelationshipForm(forms.ModelForm):
+    parent = ExistingPersonChoiceField(
+        label="Cha hoặc mẹ",
+        queryset=Person.objects.none(),
+        empty_label=None,
+    )
+    child = ExistingPersonChoiceField(
+        label="Người con",
+        queryset=Person.objects.none(),
+        empty_label=None,
+    )
+
+    class Meta:
+        model = ParentChild
+        fields = ("parent", "child", "relationship_type")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        active_people = Person.objects.filter(deleted_at__isnull=True).order_by(
+            "full_name", "birth_year"
+        )
+        self.fields["parent"].queryset = active_people
+        self.fields["child"].queryset = active_people
+        self.fields["relationship_type"].help_text = (
+            "Chọn Con nuôi nếu đây là quan hệ nhận nuôi."
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        parent = cleaned.get("parent")
+        child = cleaned.get("child")
+        if not parent or not child or parent.pk == child.pk:
+            return cleaned
+
+        parent_changed = not self.instance.pk or parent.pk != self.instance.parent_id
+        if parent_changed and not parent.can_add_children:
+            self.add_error(
+                "parent",
+                f"Trước mắt không thể thêm con cho {parent.full_name}.",
+            )
+
+        other_parent_count = (
+            ParentChild.objects.filter(child=child)
+            .exclude(pk=self.instance.pk)
+            .count()
+        )
+        if other_parent_count >= 2:
+            self.add_error("child", f"{child.full_name} đã có đủ hai cha/mẹ.")
+
+        conflicting_marriage = Marriage.objects.filter(
+            Q(spouse_one=parent, spouse_two=child)
+            | Q(spouse_one=child, spouse_two=parent)
+        ).exists()
+        if conflicting_marriage:
+            self.add_error(
+                None,
+                "Hai người này đang có quan hệ vợ/chồng. Hãy gỡ hoặc thay loại quan hệ cũ trước.",
+            )
+        return cleaned
+
+
+class MarriageRelationshipForm(forms.ModelForm):
+    spouse_one = ExistingPersonChoiceField(
+        label="Người thứ nhất",
+        queryset=Person.objects.none(),
+        empty_label=None,
+    )
+    spouse_two = ExistingPersonChoiceField(
+        label="Người thứ hai",
+        queryset=Person.objects.none(),
+        empty_label=None,
+    )
+    start_year = forms.IntegerField(
+        label="Năm bắt đầu",
+        min_value=1800,
+        max_value=2200,
+        required=False,
+    )
+    end_year = forms.IntegerField(
+        label="Năm kết thúc",
+        min_value=1800,
+        max_value=2200,
+        required=False,
+    )
+    wife_order = forms.IntegerField(
+        label="Thứ bậc người vợ",
+        min_value=1,
+        help_text="Nhập 1 cho Vợ cả, 2 cho Vợ 2, 3 cho Vợ 3, ...",
+    )
+
+    class Meta:
+        model = Marriage
+        fields = ("spouse_one", "spouse_two", "start_year", "end_year", "wife_order")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        active_people = Person.objects.filter(deleted_at__isnull=True).order_by(
+            "full_name", "birth_year"
+        )
+        self.fields["spouse_one"].queryset = active_people
+        self.fields["spouse_two"].queryset = active_people
+
+    def clean(self):
+        cleaned = super().clean()
+        spouse_one = cleaned.get("spouse_one")
+        spouse_two = cleaned.get("spouse_two")
+        start_year = cleaned.get("start_year")
+        end_year = cleaned.get("end_year")
+
+        if start_year and end_year and end_year < start_year:
+            self.add_error(
+                "end_year",
+                "Năm kết thúc không được nhỏ hơn năm bắt đầu.",
+            )
+
+        if not spouse_one or not spouse_two or spouse_one.pk == spouse_two.pk:
+            return cleaned
+        conflicting_parent_child = ParentChild.objects.filter(
+            Q(parent=spouse_one, child=spouse_two)
+            | Q(parent=spouse_two, child=spouse_one)
+        ).exists()
+        if conflicting_parent_child:
+            self.add_error(
+                None,
+                "Hai người này đang có quan hệ cha/mẹ-con. Hãy gỡ hoặc thay loại quan hệ cũ trước.",
+            )
+        return cleaned
+
+
+class ParentChildToMarriageForm(forms.Form):
+    start_year = forms.IntegerField(
+        label="Năm bắt đầu",
+        min_value=1800,
+        max_value=2200,
+        required=False,
+    )
+    end_year = forms.IntegerField(
+        label="Năm kết thúc",
+        min_value=1800,
+        max_value=2200,
+        required=False,
+    )
+    wife_order = forms.IntegerField(
+        label="Thứ bậc người vợ",
+        min_value=1,
+        initial=1,
+        help_text="Nhập 1 cho Vợ cả, 2 cho Vợ 2, 3 cho Vợ 3, ...",
+    )
+    confirm_change = forms.BooleanField(
+        label="Tôi hiểu quan hệ cha/mẹ-con hiện tại sẽ bị thay thế",
+    )
+
+    def __init__(self, *args, **kwargs):
+        self.relationship = kwargs.pop("relationship")
+        super().__init__(*args, **kwargs)
+        husband = self._husband()
+        if husband:
+            self.fields["wife_order"].initial = Marriage.next_wife_order(husband)
+
+    def _husband(self):
+        first = self.relationship.parent
+        second = self.relationship.child
+        if first.gender == Person.Gender.MALE and second.gender == Person.Gender.FEMALE:
+            return first
+        if second.gender == Person.Gender.MALE and first.gender == Person.Gender.FEMALE:
+            return second
+        return None
+
+    def clean(self):
+        cleaned = super().clean()
+        start_year = cleaned.get("start_year")
+        end_year = cleaned.get("end_year")
+        if start_year and end_year and end_year < start_year:
+            self.add_error("end_year", "Năm kết thúc không được nhỏ hơn năm bắt đầu.")
+
+        first = self.relationship.parent
+        second = self.relationship.child
+        if Marriage.objects.filter(
+            Q(spouse_one=first, spouse_two=second)
+            | Q(spouse_one=second, spouse_two=first)
+        ).exists():
+            self.add_error(None, "Hai người này đã có quan hệ vợ/chồng.")
+
+        wife_order = cleaned.get("wife_order")
+        husband = self._husband()
+        if husband and wife_order:
+            marriages = Marriage.objects.filter(
+                Q(spouse_one=husband) | Q(spouse_two=husband),
+                wife_order=wife_order,
+            ).select_related("spouse_one", "spouse_two")
+            if any(marriage.wife is not None for marriage in marriages):
+                self.add_error(
+                    "wife_order",
+                    f"{husband.full_name} đã có vợ ở thứ bậc này.",
+                )
+        return cleaned
+
+
+class MarriageToParentChildForm(forms.Form):
+    parent = forms.ChoiceField(label="Người sẽ là cha hoặc mẹ")
+    relationship_type = forms.ChoiceField(
+        label="Loại quan hệ cha/mẹ-con",
+        choices=ParentChild.RelationshipType.choices,
+        initial=ParentChild.RelationshipType.BIOLOGICAL,
+    )
+    confirm_change = forms.BooleanField(
+        label="Tôi hiểu quan hệ vợ/chồng hiện tại sẽ bị thay thế",
+    )
+
+    def __init__(self, *args, **kwargs):
+        self.marriage = kwargs.pop("marriage")
+        super().__init__(*args, **kwargs)
+        self.fields["parent"].choices = (
+            (str(self.marriage.spouse_one_id), self.marriage.spouse_one.full_name),
+            (str(self.marriage.spouse_two_id), self.marriage.spouse_two.full_name),
+        )
+
+    def clean(self):
+        cleaned = super().clean()
+        parent_id = cleaned.get("parent")
+        if not parent_id:
+            return cleaned
+        if str(self.marriage.spouse_one_id) == parent_id:
+            parent = self.marriage.spouse_one
+            child = self.marriage.spouse_two
+        else:
+            parent = self.marriage.spouse_two
+            child = self.marriage.spouse_one
+        cleaned["parent_person"] = parent
+        cleaned["child_person"] = child
+
+        if not parent.can_add_children:
+            self.add_error("parent", f"Trước mắt không thể thêm con cho {parent.full_name}.")
+            return cleaned
+        if child.parent_links.count() >= 2:
+            self.add_error("parent", f"{child.full_name} đã có đủ hai cha/mẹ.")
+            return cleaned
+        if ParentChild.objects.filter(parent=parent, child=child).exists():
+            self.add_error(None, "Hai người này đã có quan hệ cha/mẹ-con.")
+            return cleaned
+        try:
+            ParentChild(parent=parent, child=child).clean()
+        except ValidationError as exc:
+            self.add_error(None, exc)
+        return cleaned
+
+
 class LinkExistingPersonForm(forms.Form):
     class RelationType:
         PARENT = "parent"
@@ -379,6 +626,15 @@ class LinkExistingPersonForm(forms.Form):
             return cleaned
 
         if relation == self.RelationType.SPOUSE:
+            if ParentChild.objects.filter(
+                Q(parent=self.focus_person, child=related_person)
+                | Q(parent=related_person, child=self.focus_person)
+            ).exists():
+                self.add_error(
+                    None,
+                    "Hai người này đang có quan hệ cha/mẹ-con. Hãy sửa quan hệ hiện tại trước.",
+                )
+                return cleaned
             exists = Marriage.objects.filter(
                 Q(spouse_one=self.focus_person, spouse_two=related_person)
                 | Q(spouse_one=related_person, spouse_two=self.focus_person)
@@ -420,6 +676,15 @@ class LinkExistingPersonForm(forms.Form):
                 if relation == self.RelationType.PARENT
                 else (self.focus_person, related_person)
             )
+            if Marriage.objects.filter(
+                Q(spouse_one=parent, spouse_two=child)
+                | Q(spouse_one=child, spouse_two=parent)
+            ).exists():
+                self.add_error(
+                    None,
+                    "Hai người này đang có quan hệ vợ/chồng. Hãy sửa quan hệ hiện tại trước.",
+                )
+                return cleaned
             if not parent.can_add_children:
                 self.add_error(
                     "related_person",

@@ -106,6 +106,6 @@ Lệnh diễn tập tạo SQLite và thư mục ảnh tạm, khôi phục ZIP v�
 
 - **Không đăng nhập được:** kiểm tra đúng số điện thoại; quản trị viên khác có thể bỏ khóa hoặc đặt PIN mới.
 - **Điện thoại không mở được:** giữ cửa sổ chạy ứng dụng, dùng đúng địa chỉ Wi-Fi, kiểm tra mạng Private và Firewall.
-- **Cây sai nhánh:** mở hồ sơ liên quan, kiểm tra cha mẹ/vợ chồng; dùng trang quản trị nâng cao nếu cần sửa liên kết đã tạo.
+- **Cây sai nhánh:** mở hồ sơ liên quan, chọn **Sửa** cạnh cha mẹ, vợ/chồng hoặc con cái. Có thể thay người, đổi con ruột/con nuôi, sửa thông tin hôn nhân, gỡ liên kết hoặc dùng luồng **Thay loại quan hệ**. Gỡ liên kết không xóa hồ sơ của hai người.
 - **Excel báo lỗi:** tải báo cáo kiểm tra, sửa đúng sheet, dòng và cột được nêu; không đổi tên sheet hoặc tiêu đề cột.
 - **Backup báo lỗi:** không cố sửa ZIP; dùng bản sao lưu trước đó. Dữ liệu hiện tại không bị đổi nếu kiểm tra hoặc khôi phục thất bại.
